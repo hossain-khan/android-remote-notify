@@ -1,0 +1,201 @@
+{
+  "version": "v1.25",
+  "app_name": "Remote Notify",
+  "app_icon": "project-resources/google-play/ic_launcher-playstore.png",
+  "output_dir": "project-resources/google-play/generated/v1.25",
+  "brand": {
+    "accent": "#2E6A44",
+    "font_family": "Plus Jakarta Sans",
+    "font_woff2": "",
+    "google_fonts_css": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
+    "enable_grain": true
+  },
+  "themes": {
+    "dark": {
+      "bg": "#101510",
+      "bg_accent": "radial-gradient(circle at 82% 20%, rgba(150, 213, 166, 0.16), transparent 55%)",
+      "ink": "#F3F7F2",
+      "ink_sub": "rgba(243, 247, 242, 0.78)",
+      "eyebrow_bg": "rgba(150, 213, 166, 0.16)",
+      "eyebrow_ink": "#96D5A6",
+      "eyebrow_border": "rgba(150, 213, 166, 0.36)",
+      "grain_opacity": "0.045",
+      "bezel_shadow": "0 40px 90px rgba(0, 0, 0, 0.62), 0 12px 28px rgba(0, 0, 0, 0.44)"
+    },
+    "light": {
+      "bg": "#F6FBF3",
+      "bg_accent": "radial-gradient(circle at 85% 12%, rgba(46, 106, 68, 0.08), transparent 48%)",
+      "ink": "#181D18",
+      "ink_sub": "rgba(24, 29, 24, 0.74)",
+      "eyebrow_bg": "rgba(46, 106, 68, 0.12)",
+      "eyebrow_ink": "#12512E",
+      "eyebrow_border": "rgba(46, 106, 68, 0.28)",
+      "grain_opacity": "0.035",
+      "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.22), 0 10px 24px rgba(24, 29, 24, 0.12)"
+    },
+    "accent_1": {
+      "bg": "#C6D8C9",
+      "bg_accent": "radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.34), transparent 52%)",
+      "ink": "#181D18",
+      "ink_sub": "rgba(24, 29, 24, 0.78)",
+      "eyebrow_bg": "rgba(24, 29, 24, 0.09)",
+      "eyebrow_ink": "#181D18",
+      "eyebrow_border": "rgba(24, 29, 24, 0.18)",
+      "grain_opacity": "0.04",
+      "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.26), 0 10px 24px rgba(24, 29, 24, 0.14)"
+    },
+    "accent_2": {
+      "bg": "#BFE0E8",
+      "bg_accent": "radial-gradient(circle at 80% 10%, rgba(255, 255, 255, 0.34), transparent 50%)",
+      "ink": "#181D18",
+      "ink_sub": "rgba(24, 29, 24, 0.76)",
+      "eyebrow_bg": "rgba(24, 29, 24, 0.09)",
+      "eyebrow_ink": "#181D18",
+      "eyebrow_border": "rgba(24, 29, 24, 0.18)",
+      "grain_opacity": "0.04",
+      "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.26), 0 10px 24px rgba(24, 29, 24, 0.14)"
+    },
+    "accent_3": {
+      "bg": "#DDD2BE",
+      "bg_accent": "radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.30), transparent 50%)",
+      "ink": "#181D18",
+      "ink_sub": "rgba(24, 29, 24, 0.78)",
+      "eyebrow_bg": "rgba(24, 29, 24, 0.09)",
+      "eyebrow_ink": "#181D18",
+      "eyebrow_border": "rgba(24, 29, 24, 0.18)",
+      "grain_opacity": "0.04",
+      "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.26), 0 10px 24px rgba(24, 29, 24, 0.14)"
+    }
+  },
+  "crop": {
+    "phone": { "top": 0.054, "bottom": 0.024 },
+    "tablet": { "top": 0.032, "bottom": 0.025 },
+    "tablet_fullscreen": { "top": 0.0, "bottom": 0.0 }
+  },
+  "screenshots": {
+    "phone_home": "project-resources/screenshots/phone-2026.12.10-v1.25/01_home_dashboard.png",
+    "phone_add_alert": "project-resources/screenshots/phone-2026.12.10-v1.25/02_add_alert.png",
+    "phone_periodic": "project-resources/screenshots/phone-2026.12.10-v1.25/04_periodic_alert.png",
+    "phone_webhook": "project-resources/screenshots/phone-2026.12.10-v1.25/05_webhook_config.png",
+    "phone_about": "project-resources/screenshots/phone-2026.12.10-v1.25/06_about_app.png",
+    "tablet_home": "project-resources/screenshots/tablet-2026.12.10-v1.25/01_home_dashboard.png",
+    "tablet_add_alert": "project-resources/screenshots/tablet-2026.12.10-v1.25/02_add_alert.png",
+    "tablet_mediums": "project-resources/screenshots/tablet-2026.12.10-v1.25/03_notification_mediums.png",
+    "tablet_periodic": "project-resources/screenshots/tablet-2026.12.10-v1.25/04_periodic_alert.png",
+    "tablet_webhook": "project-resources/screenshots/tablet-2026.12.10-v1.25/05_webhook_config.png"
+  },
+  "phone_hero": {
+    "layout": "phone_panoramic",
+    "theme": "dark",
+    "eyebrow": "REMOTE NOTIFY",
+    "headline": "Watch your remote devices.",
+    "subtitle": "Battery and storage alerts before devices go offline.",
+    "right_eyebrow": "6 CHANNELS",
+    "right_headline": "Alerts where you are.",
+    "right_subtitle": "Email, SMS, Slack, Discord, Telegram, and REST webhooks.",
+    "pills": ["BATTERY", "STORAGE", "PERIODIC"],
+    "primary_slot": "phone_home",
+    "secondary_slot": "phone_add_alert"
+  },
+  "phone_slides": [
+    {
+      "filename": "03_thresholds.png",
+      "theme": "light",
+      "eyebrow": "CUSTOM THRESHOLDS",
+      "headline": "Set battery & storage limits.",
+      "subtitle": "Trigger alerts from 5% to 50% or low GB.",
+      "slot": "phone_add_alert"
+    },
+    {
+      "filename": "04_periodic.png",
+      "theme": "accent_1",
+      "eyebrow": "PERIODIC REPORTS",
+      "headline": "Scheduled health checks.",
+      "subtitle": "Get regular battery and storage status updates.",
+      "slot": "phone_periodic"
+    },
+    {
+      "filename": "05_webhooks.png",
+      "theme": "accent_2",
+      "eyebrow": "DEVELOPER READY",
+      "headline": "Rich webhooks & JSON.",
+      "subtitle": "Connect Slack, Discord, Telegram, Email, or REST.",
+      "slot": "phone_webhook"
+    },
+    {
+      "filename": "06_opensource.png",
+      "theme": "accent_3",
+      "eyebrow": "OPEN SOURCE",
+      "headline": "Backup, restore & privacy.",
+      "subtitle": "Material 3 design with zero tracking bloat.",
+      "slot": "phone_about"
+    }
+  ],
+  "tablet_slides": [
+    {
+      "filename": "01_tablet_hero.png",
+      "theme": "dark",
+      "eyebrow": "REMOTE NOTIFY",
+      "headline": "Monitor remote Android devices.",
+      "subtitle": "Live battery and storage status at a glance.",
+      "slot": "tablet_home",
+      "crop_mode": "tablet"
+    },
+    {
+      "filename": "02_tablet_thresholds.png",
+      "theme": "light",
+      "eyebrow": "CUSTOM THRESHOLDS",
+      "headline": "Set battery & storage limits.",
+      "subtitle": "Alert when battery or storage drops too low.",
+      "slot": "tablet_add_alert",
+      "crop_mode": "tablet"
+    },
+    {
+      "filename": "03_tablet_mediums.png",
+      "theme": "accent_1",
+      "eyebrow": "MULTI-CHANNEL",
+      "headline": "Six built-in alert mediums.",
+      "subtitle": "Email, Twilio SMS, Slack, Discord, Telegram, Webhooks.",
+      "slot": "tablet_mediums",
+      "crop_mode": "tablet"
+    },
+    {
+      "filename": "04_tablet_periodic.png",
+      "theme": "accent_2",
+      "eyebrow": "PERIODIC REPORTS",
+      "headline": "Scheduled status summaries.",
+      "subtitle": "Receive regular health reports automatically.",
+      "slot": "tablet_periodic",
+      "crop_mode": "tablet"
+    },
+    {
+      "filename": "05_tablet_webhooks.png",
+      "theme": "accent_3",
+      "eyebrow": "WEBHOOK PAYLOADS",
+      "headline": "Clean JSON for automation.",
+      "subtitle": "Inspect and test payloads right inside the app.",
+      "slot": "tablet_webhook",
+      "crop_mode": "tablet"
+    }
+  ],
+  "feature_graphic": {
+    "eyebrow": "ANDROID DEVICE WATCHDOG",
+    "title": "Remote Notify",
+    "subtitle": "Battery & storage alerts for remote Android devices.",
+    "pills": ["BATTERY", "STORAGE", "WEBHOOKS"],
+    "slot": "tablet_home",
+    "crop_mode": "tablet"
+  },
+  "readme_banner": {
+    "output_path_dark": "project-resources/gh-banner/readme-banner-dark.png",
+    "output_path_light": "project-resources/gh-banner/readme-banner-light.png",
+    "eyebrow": "ANDROID · MATERIAL 3 · OPEN SOURCE",
+    "title": "Remote Notify",
+    "subtitle": "Monitor remote Android device battery & storage levels via 6 alert channels.",
+    "pills": ["BATTERY", "STORAGE", "6 CHANNELS"],
+    "primary_slot": "tablet_home",
+    "secondary_slot": "tablet_mediums",
+    "phone_slot": "phone_home",
+    "tablet_crop_mode": "tablet"
+  }
+}

@@ -1,0 +1,38 @@
+================================================================================
+GOOGLE PLAY STORE LISTING — REMOTE NOTIFY (v1.25)
+================================================================================
+
+[APP TITLE] (Max 30 chars)
+Remote Notify: Device Watchdog
+
+[SHORT DESCRIPTION] (Max 80 chars)
+Get battery & storage alerts from remote Android devices on 6 channels.
+
+[FULL DESCRIPTION] (Max 4,000 chars)
+Keep your remote Android phones and tablets online without constant manual checks. Remote Notify monitors battery level and free storage in the background and alerts you before a device shuts down or runs out of space.
+
+BEFORE YOU INSTALL (REQUIREMENTS)
+• Install Remote Notify on each secondary or remote Android device you want to monitor.
+• Configure at least one notification channel (Email, Twilio SMS, Slack, Discord, Telegram, or REST Webhook) to receive alerts on your primary phone or team workspace.
+• Background checks use Android WorkManager, so exact timing depends on system Doze and battery-saver policies. For best reliability, exempt the app from battery optimization.
+
+KEY FEATURES
+• Live Device Status: View current battery percentage, available storage, and active alert rules at a glance.
+• Custom Threshold Alerts: Trigger battery alerts (5%–50%) and low-storage alerts (down to 2 GB) tailored to each device.
+• Periodic Status Reports: Schedule regular battery and storage health summaries instead of waiting for a threshold breach.
+• 6 Notification Channels: Receive alerts via Email, Twilio SMS, Slack Workflow Webhooks, Discord Webhooks, Telegram Bots, or custom REST Webhooks.
+• Built-In JSON Payload Preview: Inspect and test webhook payloads right inside the app before deploying.
+• Flexible Check Intervals: Choose how often background checks run, from 1 hour to 12 hours.
+• Check History & Logs: Review past background checks and alert activity.
+• Backup & Restore: Export and restore your alert configuration anytime.
+• Material 3 Design: Clean Light and Dark themes with no ads or tracking bloat.
+
+PRIVACY & OPEN SOURCE
+Remote Notify is open source and built with privacy in mind. Your alert rules and webhook configurations stay on your device.
+
+GitHub & Support: https://github.com/hossain-khan/android-remote-notify
+
+[WHAT'S NEW — v1.25] (Max 500 chars)
+• Upgraded syntax highlighting for webhook JSON payload previews.
+• Improved reliability, test coverage, and Android 17 (API 37) target compatibility.
+• Periodic Status Reports support for regular battery and storage summaries.
