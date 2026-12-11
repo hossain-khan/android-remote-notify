@@ -5,9 +5,12 @@
   "output_dir": "project-resources/google-play/generated/v1.25",
   "brand": {
     "accent": "#2E6A44",
-    "font_family": "Plus Jakarta Sans",
-    "font_woff2": "",
-    "google_fonts_css": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
+    "font_family": "Arvo",
+    "font_woff2": "scripts/play-store/fonts/Arvo-Regular.woff2",
+    "font_bold_woff2": "scripts/play-store/fonts/Arvo-Bold.woff2",
+    "display_font_family": "Bevan",
+    "display_font_woff2": "scripts/play-store/fonts/Bevan-Regular.woff2",
+    "google_fonts_css": "",
     "enable_grain": true
   },
   "themes": {
@@ -179,12 +182,13 @@
     }
   ],
   "feature_graphic": {
+    "layout": "three_phone_fan",
     "eyebrow": "ANDROID DEVICE WATCHDOG",
     "title": "Remote Notify",
     "subtitle": "Battery & storage alerts for remote Android devices.",
     "pills": ["BATTERY", "STORAGE", "WEBHOOKS"],
-    "slot": "tablet_home",
-    "crop_mode": "tablet"
+    "slots": ["phone_add_alert", "phone_home", "phone_webhook"],
+    "crop_mode": "phone"
   },
   "readme_banner": {
     "output_path_dark": "project-resources/gh-banner/readme-banner-dark.png",
