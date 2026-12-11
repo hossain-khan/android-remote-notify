@@ -76,27 +76,49 @@ def crop_screenshot(
 
 def build_font_head(brand: dict[str, Any], repo_root: Path) -> tuple[str, str]:
     family = brand.get("font_family", "system-ui")
+    display_family = brand.get("display_font_family", "")
     head_links = ""
-    font_face_css = ""
+    font_face_blocks: list[str] = []
 
     woff2 = brand.get("font_woff2", "")
+    bold_woff2 = brand.get("font_bold_woff2", "")
     if woff2:
         font_uri = resolve_path(woff2, repo_root).as_uri()
-        font_face_css = f"""
+        weight_range = "400" if bold_woff2 else "100 900"
+        font_face_blocks.append(f"""
         @font-face {{
           font-family: '{family}';
           src: url('{font_uri}') format('woff2');
-          font-weight: 100 900;
-          font-stretch: 62.5% 125%;
+          font-weight: {weight_range};
           font-style: normal;
-        }}
-        """
+        }}""")
+
+    if bold_woff2:
+        bold_uri = resolve_path(bold_woff2, repo_root).as_uri()
+        font_face_blocks.append(f"""
+        @font-face {{
+          font-family: '{family}';
+          src: url('{bold_uri}') format('woff2');
+          font-weight: 700;
+          font-style: normal;
+        }}""")
+
+    display_woff2 = brand.get("display_font_woff2", "")
+    if display_family and display_woff2:
+        display_uri = resolve_path(display_woff2, repo_root).as_uri()
+        font_face_blocks.append(f"""
+        @font-face {{
+          font-family: '{display_family}';
+          src: url('{display_uri}') format('woff2');
+          font-weight: 400;
+          font-style: normal;
+        }}""")
 
     google_css = brand.get("google_fonts_css", "")
     if google_css:
         head_links = f'<link rel="stylesheet" href="{html.escape(google_css)}" />'
 
-    return head_links, font_face_css
+    return head_links, "\n".join(font_face_blocks)
 
 
 def base_css(
@@ -107,6 +129,14 @@ def base_css(
     height: int,
 ) -> str:
     family = brand.get("font_family", "system-ui")
+    display_family = brand.get("display_font_family", "")
+    display_css = (
+        f"h1, .left-headline, .right-headline, .headline, .title {{ "
+        f"font-family: '{display_family}', '{family}', sans-serif !important; "
+        f"font-weight: 400 !important; letter-spacing: -0.01em !important; }}"
+        if display_family
+        else ""
+    )
     accent = brand.get("accent", "#F8654B")
     grain_opacity = theme.get("grain_opacity", "0.04") if brand.get("enable_grain", True) else "0"
     return f"""
@@ -123,6 +153,7 @@ def base_css(
       -webkit-font-smoothing: antialiased;
       position: relative;
     }}
+    {display_css}
     .grain {{
       position: absolute;
       inset: 0;
@@ -450,11 +481,74 @@ def build_feature_graphic_html(
     head_links: str,
     font_face_css: str,
     icon_uri: str,
-    screenshot_uri: str,
+    screenshot_uris: list[str],
 ) -> str:
     theme = themes[fg_cfg.get("theme", "dark")]
+    layout = fg_cfg.get("layout", "single_tablet")
     css = base_css(theme, brand, font_face_css, 1024, 500)
     pills_html = "".join(f'<span class="fg-pill">{html.escape(p)}</span>' for p in fg_cfg.get("pills", []))
+
+    if layout == "three_phone_fan":
+        if len(screenshot_uris) != 3:
+            raise ValueError("feature_graphic layout 'three_phone_fan' requires exactly 3 screenshot slots [left, center, right].")
+        left_uri, center_uri, right_uri = screenshot_uris
+        device_css = """
+/* Symmetric 3-phone V-fan on the right: upright hero center phone on top, two fanned phones tucked behind */
+.fan-stage {
+  position: absolute; left: 525px; top: 0; width: 499px; height: 500px;
+}
+.fan-phone {
+  position: absolute;
+  background: linear-gradient(145deg, #2E2A26 0%, #181614 100%);
+  border: 1.5px solid rgba(255,255,255,0.20);
+  overflow: hidden;
+}
+.fan-phone-screen {
+  width: 100%; height: 100%; overflow: hidden; background: #FFF;
+}
+.fan-phone-screen img { display: block; width: 100%; height: auto; }
+.fan-left {
+  left: 44px; top: 108px; width: 176px; height: 390px;
+  padding: 6px; border-radius: 24px;
+  box-shadow: 0 20px 44px rgba(0,0,0,0.48);
+  transform: rotate(-10deg); transform-origin: center center; z-index: 2;
+}
+.fan-left .fan-phone-screen { border-radius: 18px; }
+.fan-right {
+  left: 276px; top: 108px; width: 176px; height: 390px;
+  padding: 6px; border-radius: 24px;
+  box-shadow: 0 20px 44px rgba(0,0,0,0.48);
+  transform: rotate(10deg); transform-origin: center center; z-index: 2;
+}
+.fan-right .fan-phone-screen { border-radius: 18px; }
+.fan-center {
+  left: 152px; top: 56px; width: 194px; height: 425px;
+  padding: 7px; border-radius: 26px;
+  box-shadow: 0 32px 70px rgba(0,0,0,0.68), 0 10px 24px rgba(0,0,0,0.48);
+  transform: rotate(0deg); z-index: 4;
+}
+.fan-center .fan-phone-screen { border-radius: 20px; }
+"""
+        device_html = f"""
+    <div class="fan-stage">
+      <div class="fan-phone fan-left"><div class="fan-phone-screen"><img src="{left_uri}" alt="" /></div></div>
+      <div class="fan-phone fan-right"><div class="fan-phone-screen"><img src="{right_uri}" alt="" /></div></div>
+      <div class="fan-phone fan-center"><div class="fan-phone-screen"><img src="{center_uri}" alt="" /></div></div>
+    </div>"""
+    else:
+        device_css = """
+/* Large angled device with focal content inside the safe zone and natural right-edge bleed */
+.device {
+  position: absolute; left: 540px; top: 64px; width: 540px; padding: 13px;
+  border-radius: 24px; background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
+  border: 1.5px solid rgba(255,255,255,0.20);
+  box-shadow: 0 28px 64px rgba(0,0,0,0.58), 0 10px 24px rgba(0,0,0,0.42);
+  transform: rotate(-4deg); z-index: 3;
+}
+.device img { display: block; width: 100%; border-radius: 12px; }
+"""
+        device_html = f'<div class="device"><img src="{screenshot_uris[0]}" alt="" /></div>'
+
     return f"""<!doctype html>
 <html>
 <head><meta charset="utf-8">{head_links}<style>
@@ -470,7 +564,7 @@ def build_feature_graphic_html(
   pointer-events: none;
 }}
 /* Keep brand logo, title, slogan & pills strictly inside Google Play's 15% safe zone (x>=154, y=76..424) */
-.left {{ position: absolute; left: 152px; top: 50%; transform: translateY(-50%); width: 368px; z-index: 4; }}
+.left {{ position: absolute; left: 152px; top: 50%; transform: translateY(-50%); width: 356px; z-index: 5; }}
 .brand {{ display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }}
 .app-icon {{ width: 52px; height: 52px; border-radius: 13px; box-shadow: 0 8px 18px rgba(0,0,0,0.38); }}
 .eyebrow {{ font-size: 11px; padding: 5px 12px; gap: 6px; letter-spacing: 0.1em; }}
@@ -483,15 +577,7 @@ def build_feature_graphic_html(
   border: 1px solid rgba(255,255,255,0.20); color: {theme['ink']};
   font-size: 12.5px; font-weight: 520; letter-spacing: 0.06em;
 }}
-/* Large angled device with focal content inside the safe zone and natural right-edge bleed */
-.device {{
-  position: absolute; left: 540px; top: 64px; width: 540px; padding: 13px;
-  border-radius: 24px; background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
-  border: 1.5px solid rgba(255,255,255,0.20);
-  box-shadow: 0 28px 64px rgba(0,0,0,0.58), 0 10px 24px rgba(0,0,0,0.42);
-  transform: rotate(-4deg); z-index: 3;
-}}
-.device img {{ display: block; width: 100%; border-radius: 12px; }}
+{device_css}
 </style></head>
 <body>
   <div class="grain"></div>
@@ -506,7 +592,7 @@ def build_feature_graphic_html(
       <p class="subtitle">{html.escape(fg_cfg['subtitle'])}</p>
       <div class="pills">{pills_html}</div>
     </div>
-    <div class="device"><img src="{screenshot_uri}" alt="" /></div>
+    {device_html}
   </div>
 </body>
 </html>
@@ -742,10 +828,16 @@ def main() -> None:
         fg_png: Path | None = None
         if "feature_graphic" in cfg:
             fg = cfg["feature_graphic"]
+            fg_layout = fg.get("layout", "single_tablet")
             fg_png = out_dir / "feature-graphic.png"
+            if fg_layout == "three_phone_fan":
+                fg_crop = fg.get("crop_mode", "phone")
+                fg_uris = [get_uri(s, fg_crop) for s in fg["slots"]]
+            else:
+                fg_crop = fg.get("crop_mode", "tablet_fullscreen")
+                fg_uris = [get_uri(fg["slot"], fg_crop)]
             fg_html = build_feature_graphic_html(
-                fg, themes, brand, head_links, font_face_css, icon_uri,
-                get_uri(fg["slot"], fg.get("crop_mode", "tablet_fullscreen")),
+                fg, themes, brand, head_links, font_face_css, icon_uri, fg_uris
             )
             render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir, scale=2)
             print(f"  ✓ {fg_png}")
