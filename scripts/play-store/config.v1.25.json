@@ -71,7 +71,7 @@
     },
     "liquid_cheese": {
       "bg": "#FFAA00",
-      "bg_image": "project-resources/app-icon/liquid-cheese.svg",
+      "bg_image": "scripts/play-store/liquid-cheese.svg",
       "bg_accent": "none",
       "ink": "#181D18",
       "ink_sub": "rgba(24, 29, 24, 0.84)",
