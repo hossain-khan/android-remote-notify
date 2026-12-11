@@ -68,6 +68,29 @@
       "eyebrow_border": "rgba(24, 29, 24, 0.18)",
       "grain_opacity": "0.04",
       "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.26), 0 10px 24px rgba(24, 29, 24, 0.14)"
+    },
+    "liquid_cheese": {
+      "bg": "#FFAA00",
+      "bg_image": "project-resources/app-icon/liquid-cheese.svg",
+      "bg_accent": "none",
+      "ink": "#181D18",
+      "ink_sub": "rgba(24, 29, 24, 0.84)",
+      "eyebrow_bg": "rgba(24, 29, 24, 0.10)",
+      "eyebrow_ink": "#181D18",
+      "eyebrow_border": "rgba(24, 29, 24, 0.24)",
+      "grain_opacity": "0.025",
+      "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.34), 0 10px 24px rgba(24, 29, 24, 0.20)"
+    },
+    "gold": {
+      "bg": "#FFB300",
+      "bg_accent": "radial-gradient(circle at 24% 28%, rgba(255, 243, 176, 0.55), transparent 58%), radial-gradient(circle at 82% 80%, rgba(230, 138, 0, 0.45), transparent 55%)",
+      "ink": "#181D18",
+      "ink_sub": "rgba(24, 29, 24, 0.84)",
+      "eyebrow_bg": "rgba(24, 29, 24, 0.10)",
+      "eyebrow_ink": "#181D18",
+      "eyebrow_border": "rgba(24, 29, 24, 0.24)",
+      "grain_opacity": "0.03",
+      "bezel_shadow": "0 36px 80px rgba(24, 29, 24, 0.34), 0 10px 24px rgba(24, 29, 24, 0.20)"
     }
   },
   "crop": {
@@ -182,6 +205,7 @@
     }
   ],
   "feature_graphic": {
+    "theme": "gold",
     "layout": "three_phone_fan",
     "eyebrow": "ANDROID DEVICE WATCHDOG",
     "title": "Remote Notify",
@@ -190,6 +214,20 @@
     "slots": ["phone_add_alert", "phone_home", "phone_webhook"],
     "crop_mode": "phone"
   },
+  "feature_graphic_variants": [
+    { "filename": "01_single_tablet_dark.png",          "theme": "dark",          "layout": "single_tablet",    "slot": "tablet_home", "crop_mode": "tablet" },
+    { "filename": "02_single_tablet_liquid_cheese.png", "theme": "liquid_cheese", "layout": "single_tablet",    "slot": "tablet_home", "crop_mode": "tablet" },
+    { "filename": "03_single_tablet_gold.png",          "theme": "gold",          "layout": "single_tablet",    "slot": "tablet_home", "crop_mode": "tablet" },
+    { "filename": "04_three_phone_fan_dark.png",          "theme": "dark",          "layout": "three_phone_fan",  "slots": ["phone_add_alert", "phone_home", "phone_webhook"], "crop_mode": "phone" },
+    { "filename": "05_three_phone_fan_liquid_cheese.png", "theme": "liquid_cheese", "layout": "three_phone_fan",  "slots": ["phone_add_alert", "phone_home", "phone_webhook"], "crop_mode": "phone" },
+    { "filename": "06_three_phone_fan_gold.png",          "theme": "gold",          "layout": "three_phone_fan",  "slots": ["phone_add_alert", "phone_home", "phone_webhook"], "crop_mode": "phone" },
+    { "filename": "07_two_phone_stagger_dark.png",          "theme": "dark",          "layout": "two_phone_stagger", "slots": ["phone_add_alert", "phone_home"], "crop_mode": "phone" },
+    { "filename": "08_two_phone_stagger_liquid_cheese.png", "theme": "liquid_cheese", "layout": "two_phone_stagger", "slots": ["phone_add_alert", "phone_home"], "crop_mode": "phone" },
+    { "filename": "09_two_phone_stagger_gold.png",          "theme": "gold",          "layout": "two_phone_stagger", "slots": ["phone_add_alert", "phone_home"], "crop_mode": "phone" },
+    { "filename": "10_tablet_and_phone_dark.png",          "theme": "dark",          "layout": "tablet_and_phone", "tablet_slot": "tablet_home", "phone_slot": "phone_home", "tablet_crop_mode": "tablet", "phone_crop_mode": "phone" },
+    { "filename": "11_tablet_and_phone_liquid_cheese.png", "theme": "liquid_cheese", "layout": "tablet_and_phone", "tablet_slot": "tablet_home", "phone_slot": "phone_home", "tablet_crop_mode": "tablet", "phone_crop_mode": "phone" },
+    { "filename": "12_tablet_and_phone_gold.png",          "theme": "gold",          "layout": "tablet_and_phone", "tablet_slot": "tablet_home", "phone_slot": "phone_home", "tablet_crop_mode": "tablet", "phone_crop_mode": "phone" }
+  ],
   "readme_banner": {
     "output_path_dark": "project-resources/gh-banner/readme-banner-dark.png",
     "output_path_light": "project-resources/gh-banner/readme-banner-light.png",

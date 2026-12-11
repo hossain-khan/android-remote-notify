@@ -482,11 +482,31 @@ def build_feature_graphic_html(
     font_face_css: str,
     icon_uri: str,
     screenshot_uris: list[str],
+    repo_root: Path | None = None,
 ) -> str:
     theme = themes[fg_cfg.get("theme", "dark")]
     layout = fg_cfg.get("layout", "single_tablet")
     css = base_css(theme, brand, font_face_css, 1024, 500)
     pills_html = "".join(f'<span class="fg-pill">{html.escape(p)}</span>' for p in fg_cfg.get("pills", []))
+
+    is_light_ink = theme.get("ink", "#F3F7F2").upper().startswith("#1") or theme.get("ink", "").upper().startswith("#0")
+    grid_color = theme.get("grid_color", "rgba(24, 29, 24, 0.05)" if is_light_ink else "rgba(255, 255, 255, 0.04)")
+    pill_bg = theme.get("pill_bg", "rgba(24, 29, 24, 0.09)" if is_light_ink else "rgba(255, 255, 255, 0.08)")
+    pill_border = theme.get("pill_border", "rgba(24, 29, 24, 0.22)" if is_light_ink else "rgba(255, 255, 255, 0.20)")
+
+    bg_image_css = ""
+    if theme.get("bg_image") and repo_root is not None:
+        bg_uri = resolve_path(theme["bg_image"], repo_root).as_uri()
+        bg_image_css = f"""
+.bg-image {{
+  position: absolute; inset: 0;
+  background-image: url('{bg_uri}');
+  background-size: cover; background-position: center;
+  z-index: 0; pointer-events: none;
+}}"""
+        bg_image_div = '<div class="bg-image"></div>'
+    else:
+        bg_image_div = ""
 
     if layout == "three_phone_fan":
         if len(screenshot_uris) != 3:
@@ -535,6 +555,77 @@ def build_feature_graphic_html(
       <div class="fan-phone fan-right"><div class="fan-phone-screen"><img src="{right_uri}" alt="" /></div></div>
       <div class="fan-phone fan-center"><div class="fan-phone-screen"><img src="{center_uri}" alt="" /></div></div>
     </div>"""
+    elif layout == "two_phone_stagger":
+        if len(screenshot_uris) != 2:
+            raise ValueError("feature_graphic layout 'two_phone_stagger' requires exactly 2 screenshot slots [back, front].")
+        back_uri, front_uri = screenshot_uris
+        device_css = """
+/* Dual staggered phones: larger readable screens with depth separation */
+.stagger-stage {
+  position: absolute; left: 530px; top: 0; width: 494px; height: 500px;
+}
+.stagger-phone {
+  position: absolute;
+  background: linear-gradient(145deg, #2E2A26 0%, #181614 100%);
+  border: 1.5px solid rgba(255,255,255,0.20);
+  overflow: hidden;
+}
+.stagger-screen {
+  width: 100%; height: 100%; overflow: hidden; background: #FFF;
+}
+.stagger-screen img { display: block; width: 100%; height: auto; }
+.stagger-back {
+  left: 56px; top: 96px; width: 188px; height: 410px;
+  padding: 6px; border-radius: 25px;
+  box-shadow: 0 22px 48px rgba(0,0,0,0.48);
+  transform: rotate(-7deg); transform-origin: center center; z-index: 2;
+}
+.stagger-back .stagger-screen { border-radius: 19px; }
+.stagger-front {
+  left: 224px; top: 44px; width: 204px; height: 440px;
+  padding: 7px; border-radius: 27px;
+  box-shadow: 0 34px 74px rgba(0,0,0,0.66), 0 12px 26px rgba(0,0,0,0.46);
+  transform: rotate(3deg); transform-origin: center center; z-index: 4;
+}
+.stagger-front .stagger-screen { border-radius: 20px; }
+"""
+        device_html = f"""
+    <div class="stagger-stage">
+      <div class="stagger-phone stagger-back"><div class="stagger-screen"><img src="{back_uri}" alt="" /></div></div>
+      <div class="stagger-phone stagger-front"><div class="stagger-screen"><img src="{front_uri}" alt="" /></div></div>
+    </div>"""
+    elif layout == "tablet_and_phone":
+        if len(screenshot_uris) != 2:
+            raise ValueError("feature_graphic layout 'tablet_and_phone' requires tablet_slot + phone_slot.")
+        tablet_uri, phone_uri = screenshot_uris
+        device_css = """
+/* Multi-device pairing: landscape tablet in back + upright phone in foreground */
+.combo-stage {
+  position: absolute; left: 528px; top: 0; width: 496px; height: 500px;
+}
+.combo-tablet {
+  position: absolute; left: 16px; top: 68px; width: 472px; padding: 11px;
+  border-radius: 20px; background: linear-gradient(145deg, #2E2A26 0%, #191715 100%);
+  border: 1.5px solid rgba(255,255,255,0.20);
+  box-shadow: 0 24px 56px rgba(0,0,0,0.52);
+  transform: rotate(-3deg); z-index: 2;
+}
+.combo-tablet img { display: block; width: 100%; border-radius: 10px; }
+.combo-phone {
+  position: absolute; left: 268px; top: 108px; width: 174px; height: 382px; padding: 6px;
+  border-radius: 24px; background: linear-gradient(145deg, #2E2A26 0%, #181614 100%);
+  border: 1.5px solid rgba(255,255,255,0.22);
+  box-shadow: 0 32px 68px rgba(0,0,0,0.68), 0 10px 24px rgba(0,0,0,0.48);
+  transform: rotate(4deg); z-index: 4; overflow: hidden;
+}
+.combo-phone-screen { width: 100%; height: 100%; border-radius: 18px; overflow: hidden; background: #FFF; }
+.combo-phone-screen img { display: block; width: 100%; height: auto; }
+"""
+        device_html = f"""
+    <div class="combo-stage">
+      <div class="combo-tablet"><img src="{tablet_uri}" alt="" /></div>
+      <div class="combo-phone"><div class="combo-phone-screen"><img src="{phone_uri}" alt="" /></div></div>
+    </div>"""
     else:
         device_css = """
 /* Large angled device with focal content inside the safe zone and natural right-edge bleed */
@@ -553,12 +644,13 @@ def build_feature_graphic_html(
 <html>
 <head><meta charset="utf-8">{head_links}<style>
 {css}
+{bg_image_css}
 .canvas {{ position: relative; width: 1024px; height: 500px; z-index: 2; overflow: hidden; }}
 .grid-lines {{
   position: absolute; inset: 0;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, {grid_color} 1px, transparent 1px),
+    linear-gradient(to bottom, {grid_color} 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 50% 50%, black 35%, transparent 88%);
   pointer-events: none;
@@ -573,13 +665,14 @@ def build_feature_graphic_html(
 .subtitle {{ font-size: 18px; font-weight: 380; line-height: 1.38; color: {theme['ink_sub']}; margin-bottom: 20px; }}
 .pills {{ display: flex; gap: 8px; }}
 .fg-pill {{
-  padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,0.08);
-  border: 1px solid rgba(255,255,255,0.20); color: {theme['ink']};
+  padding: 6px 14px; border-radius: 999px; background: {pill_bg};
+  border: 1px solid {pill_border}; color: {theme['ink']};
   font-size: 12.5px; font-weight: 520; letter-spacing: 0.06em;
 }}
 {device_css}
 </style></head>
 <body>
+  {bg_image_div}
   <div class="grain"></div>
   <div class="canvas">
     <div class="grid-lines"></div>
@@ -825,22 +918,57 @@ def main() -> None:
                 tablet_files.append(out_png)
                 print(f"  ✓ {out_png}")
 
+        def resolve_fg_uris(fg_cfg: dict[str, Any]) -> list[str]:
+            fg_layout = fg_cfg.get("layout", "single_tablet")
+            if fg_layout in ("three_phone_fan", "two_phone_stagger"):
+                fg_crop = fg_cfg.get("crop_mode", "phone")
+                return [get_uri(s, fg_crop) for s in fg_cfg["slots"]]
+            if fg_layout == "tablet_and_phone":
+                t_crop = fg_cfg.get("tablet_crop_mode", "tablet")
+                p_crop = fg_cfg.get("phone_crop_mode", "phone")
+                return [get_uri(fg_cfg["tablet_slot"], t_crop), get_uri(fg_cfg["phone_slot"], p_crop)]
+            fg_crop = fg_cfg.get("crop_mode", "tablet_fullscreen")
+            return [get_uri(fg_cfg["slot"], fg_crop)]
+
         fg_png: Path | None = None
         if "feature_graphic" in cfg:
             fg = cfg["feature_graphic"]
-            fg_layout = fg.get("layout", "single_tablet")
             fg_png = out_dir / "feature-graphic.png"
-            if fg_layout == "three_phone_fan":
-                fg_crop = fg.get("crop_mode", "phone")
-                fg_uris = [get_uri(s, fg_crop) for s in fg["slots"]]
-            else:
-                fg_crop = fg.get("crop_mode", "tablet_fullscreen")
-                fg_uris = [get_uri(fg["slot"], fg_crop)]
             fg_html = build_feature_graphic_html(
-                fg, themes, brand, head_links, font_face_css, icon_uri, fg_uris
+                fg, themes, brand, head_links, font_face_css, icon_uri, resolve_fg_uris(fg), repo_root
             )
             render_html_to_png(chrome_bin, fg_html, 1024, 500, fg_png, tmp_dir, scale=2)
             print(f"  ✓ {fg_png}")
+
+        if cfg.get("feature_graphic_variants"):
+            var_dir = out_dir / "feature-graphic-variants"
+            var_dir.mkdir(parents=True, exist_ok=True)
+            base_fg = cfg.get("feature_graphic", {})
+            var_items: list[tuple[str, Path]] = []
+            for v_cfg in cfg["feature_graphic_variants"]:
+                merged = {**base_fg, **v_cfg}
+                v_png = var_dir / merged["filename"]
+                v_html = build_feature_graphic_html(
+                    merged, themes, brand, head_links, font_face_css, icon_uri, resolve_fg_uris(merged), repo_root
+                )
+                render_html_to_png(chrome_bin, v_html, 1024, 500, v_png, tmp_dir, scale=2)
+                var_items.append((merged["filename"], v_png))
+                print(f"  ✓ {v_png}")
+
+            cols = 3
+            rows = (len(var_items) + cols - 1) // cols
+            cw, ch, gap, pad = 512, 250, 18, 24
+            sheet = Image.new("RGB", (pad * 2 + cols * cw + (cols - 1) * gap, pad * 2 + rows * (ch + 28) + (rows - 1) * gap), (245, 245, 245))
+            draw = ImageDraw.Draw(sheet)
+            for idx, (fname, vp) in enumerate(var_items):
+                r, c = divmod(idx, cols)
+                x = pad + c * (cw + gap)
+                y = pad + r * (ch + 28 + gap)
+                sheet.paste(Image.open(vp).resize((cw, ch), Image.Resampling.LANCZOS), (x, y))
+                draw.text((x + 4, y + ch + 6), fname, fill=(30, 30, 30))
+            v_grid = out_dir / "feature-graphic-variants-grid.png"
+            sheet.save(v_grid, "PNG", optimize=True)
+            print(f"  ✓ {v_grid}")
 
         if "readme_banner" in cfg:
             bc = cfg["readme_banner"]
