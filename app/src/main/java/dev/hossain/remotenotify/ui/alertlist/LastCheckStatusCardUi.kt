@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.hossain.remotenotify.R
 import dev.hossain.remotenotify.model.AlertCheckLog
+import dev.hossain.remotenotify.model.AlertDeliveryStatus
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.model.WorkerStatus
 import dev.hossain.remotenotify.model.toIconResId
@@ -87,7 +88,9 @@ internal fun LastCheckStatusCardUi(
                             },
                         modifier = Modifier.size(20.dp),
                         tint =
-                            if (lastCheckLog.isAlertSent) {
+                            if (lastCheckLog.deliveryStatus == AlertDeliveryStatus.SENT ||
+                                lastCheckLog.deliveryStatus == AlertDeliveryStatus.FAILED
+                            ) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.primary
@@ -106,12 +109,26 @@ internal fun LastCheckStatusCardUi(
                             text = "Alert checked ${formatTimeElapsed(lastCheckLog.checkedOn)}",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        if (lastCheckLog.isAlertSent) {
-                            Text(
-                                text = "Alert sent",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                        when (lastCheckLog.deliveryStatus) {
+                            AlertDeliveryStatus.SENT -> {
+                                Text(
+                                    text = "Alert sent",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+
+                            AlertDeliveryStatus.FAILED -> {
+                                Text(
+                                    text = "Alert delivery failed",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+
+                            AlertDeliveryStatus.SKIPPED, AlertDeliveryStatus.NOT_TRIGGERED -> {
+                                Unit
+                            }
                         }
                     }
                 }

@@ -17,6 +17,7 @@ object DatabaseBindings {
     fun provideDatabase(context: Context): AppDatabase =
         Room
             .databaseBuilder(context, AppDatabase::class.java, "notify_app.db")
+            .addMigrations(AppDatabase.MIGRATION_3_4)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import dev.hossain.remotenotify.notifier.NotifierType
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,20 +31,26 @@ interface AlertCheckLogDao {
     fun getLatestCheckForAlert(alertConfigId: Long): Flow<AlertCheckLogEntity?>
 
     /**
-     * Returns the most recent check log for the given alert where the notification was successfully sent.
+     * Returns the most recent check log for the given alert and notifier where the notification was
+     * successfully sent.
      *
-     * This is used to suppress duplicate threshold alerts without being affected by more recent
-     * failed delivery attempts or non-triggered checks.
+     * This is used to suppress duplicate threshold alerts per notifier without being affected by
+     * more recent failed delivery attempts, other notifiers' deliveries, or non-triggered checks.
      */
     @Query(
         """
         SELECT * FROM alert_check_log
-        WHERE alert_config_id = :alertConfigId AND is_alert_triggered = 1
+        WHERE alert_config_id = :alertConfigId
+          AND notifier_type = :notifierType
+          AND delivery_status = 'SENT'
         ORDER BY checked_at DESC
         LIMIT 1
     """,
     )
-    fun getLatestSuccessfulCheckForAlert(alertConfigId: Long): Flow<AlertCheckLogEntity?>
+    fun getLatestSuccessfulCheckForAlertAndNotifier(
+        alertConfigId: Long,
+        notifierType: NotifierType,
+    ): Flow<AlertCheckLogEntity?>
 
     @Query(
         """

@@ -92,6 +92,7 @@ import dev.hossain.remotenotify.analytics.Analytics
 import dev.hossain.remotenotify.data.AppPreferencesDataStore
 import dev.hossain.remotenotify.data.RemoteAlertRepository
 import dev.hossain.remotenotify.model.AlertCheckLog
+import dev.hossain.remotenotify.model.AlertDeliveryStatus
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.notifier.NotifierType
 import dev.hossain.remotenotify.theme.ComposeAppTheme
@@ -194,7 +195,7 @@ class AlertCheckLogViewerPresenter
                 allLogs.filter { log ->
                     val startDate = startDate
                     val endDate = endDate
-                    val matchesTriggeredFilter = !showTriggeredOnly || log.isAlertSent
+                    val matchesTriggeredFilter = !showTriggeredOnly || log.deliveryStatus.isAlertTriggered
                     val matchesAlertTypeFilter = selectedAlertType == null || log.alertType == selectedAlertType
                     val matchesNotifierTypeFilter = selectedNotifierType == null || log.notifierType == selectedNotifierType
                     val matchesDateRange =
@@ -480,7 +481,16 @@ fun AlertCheckLogViewerUi(
                                     buildString {
                                         append("Type: ${log.alertType.name}\n")
                                         append("Time: ${formatDateTime(log.checkedOn)}\n")
-                                        append("Status: ${if (log.isAlertSent) "Alert Sent" else "No Alert"}\n")
+                                        append(
+                                            "Status: ${
+                                                when (log.deliveryStatus) {
+                                                    AlertDeliveryStatus.SENT -> "Alert Sent"
+                                                    AlertDeliveryStatus.FAILED -> "Delivery Failed"
+                                                    AlertDeliveryStatus.SKIPPED -> "Delivery Skipped"
+                                                    AlertDeliveryStatus.NOT_TRIGGERED -> "Alert Not Triggered"
+                                                }
+                                            }\n",
+                                        )
 
                                         if (log.alertType == AlertType.BATTERY) {
                                             append("Battery Level: ${log.stateValue}% (Threshold: ${log.configBatteryPercentage}%)\n")
@@ -488,8 +498,8 @@ fun AlertCheckLogViewerUi(
                                             append("Free Storage: ${log.stateValue}GB (Threshold: ${log.configStorageMinSpaceGb}GB)\n")
                                         }
 
-                                        if (log.isAlertSent && log.notifierType != null) {
-                                            append("Notification sent via: ${log.notifierType.displayName}\n")
+                                        if (log.deliveryStatus.isAlertTriggered && log.notifierType != null) {
+                                            append("Notifier: ${log.notifierType.displayName}\n")
                                         }
                                     }
                                 clipboard.nativeClipboard.setPrimaryClip(ClipData.newPlainText("Log Details", logDetails))
@@ -761,13 +771,33 @@ private fun LogItemCard(
     onCopyDetails: () -> Unit,
 ) {
     val cardColor by animateColorAsState(
-        if (log.isAlertSent) {
-            MaterialTheme.colorScheme.errorContainer
-        } else {
-            MaterialTheme.colorScheme.surface
+        when (log.deliveryStatus) {
+            AlertDeliveryStatus.SENT -> MaterialTheme.colorScheme.errorContainer
+            AlertDeliveryStatus.FAILED -> MaterialTheme.colorScheme.surfaceVariant
+            AlertDeliveryStatus.SKIPPED, AlertDeliveryStatus.NOT_TRIGGERED -> MaterialTheme.colorScheme.surface
         },
         label = "cardColor",
     )
+    val statusText =
+        when (log.deliveryStatus) {
+            AlertDeliveryStatus.SENT -> {
+                "Alert triggered & sent via ${log.notifierType?.displayName ?: "N/A"}"
+            }
+
+            AlertDeliveryStatus.FAILED -> {
+                "Alert triggered · Delivery failed via ${log.notifierType?.displayName ?: "N/A"}"
+            }
+
+            AlertDeliveryStatus.SKIPPED -> {
+                "Alert triggered · Delivery skipped for ${log.notifierType?.displayName ?: "N/A"}"
+            }
+
+            AlertDeliveryStatus.NOT_TRIGGERED -> {
+                "Alert not triggered"
+            }
+        }
+    val isEmphasizedStatus =
+        log.deliveryStatus == AlertDeliveryStatus.SENT || log.deliveryStatus == AlertDeliveryStatus.FAILED
 
     Card(
         modifier =
@@ -818,15 +848,10 @@ private fun LogItemCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text =
-                                if (log.isAlertSent) {
-                                    "Alert triggered & sent via ${log.notifierType?.displayName ?: "N/A"}"
-                                } else {
-                                    "Alert not triggered"
-                                },
+                            text = statusText,
                             style = MaterialTheme.typography.bodySmall,
                             color =
-                                if (log.isAlertSent) {
+                                if (isEmphasizedStatus) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -885,7 +910,7 @@ private fun LogItemCard(
                         ),
                     contentDescription = null,
                     tint =
-                        if (log.isAlertSent) {
+                        if (isEmphasizedStatus) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.primary

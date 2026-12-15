@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import dev.hossain.remotenotify.model.AlertDeliveryStatus
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.notifier.NotifierType
 import kotlinx.coroutines.flow.first
@@ -36,147 +37,134 @@ class AlertCheckLogDaoTest {
     }
 
     @Test
-    fun `getLatestSuccessfulCheckForAlert ignores later failed attempts`() =
+    fun `getLatestSuccessfulCheckForAlertAndNotifier ignores later failed attempts`() =
         runTest {
             insertAlertConfig(id = 1L)
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 1_000L,
-                    alertStateValue = 15,
-                    alertTriggered = true,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.EMAIL,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
             )
-            // Later failed delivery attempt (e.g., HTTP failure) and a non-triggered check
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 2_000L,
-                    alertStateValue = 15,
-                    alertTriggered = false,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.TELEGRAM,
-                ),
+            // Later failed delivery attempt for the same notifier
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 2_000L,
+                status = AlertDeliveryStatus.FAILED,
+                notifierType = NotifierType.EMAIL,
             )
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 3_000L,
-                    alertStateValue = 80,
-                    alertTriggered = false,
-                    alertType = AlertType.BATTERY,
-                    notifierType = null,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 3_000L,
+                status = AlertDeliveryStatus.NOT_TRIGGERED,
+                notifierType = null,
             )
 
-            val result = dao.getLatestSuccessfulCheckForAlert(1L).first()
+            val result = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
 
             assertThat(result).isNotNull()
             assertThat(result?.checkedAt).isEqualTo(1_000L)
             assertThat(result?.alertTriggered).isTrue()
+            assertThat(result?.deliveryStatus).isEqualTo(AlertDeliveryStatus.SENT)
             assertThat(result?.notifierType).isEqualTo(NotifierType.EMAIL)
         }
 
     @Test
-    fun `getLatestSuccessfulCheckForAlert returns most recent successful check`() =
+    fun `getLatestSuccessfulCheckForAlertAndNotifier returns most recent successful send`() =
         runTest {
             insertAlertConfig(id = 1L)
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 1_000L,
-                    alertStateValue = 15,
-                    alertTriggered = true,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.EMAIL,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
             )
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 2_000L,
-                    alertStateValue = 18,
-                    alertTriggered = true,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.TELEGRAM,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 2_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
             )
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 3_000L,
-                    alertStateValue = 18,
-                    alertTriggered = false,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.TELEGRAM,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 3_000L,
+                status = AlertDeliveryStatus.FAILED,
+                notifierType = NotifierType.EMAIL,
             )
 
-            val result = dao.getLatestSuccessfulCheckForAlert(1L).first()
+            val result = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
 
             assertThat(result?.checkedAt).isEqualTo(2_000L)
-            assertThat(result?.notifierType).isEqualTo(NotifierType.TELEGRAM)
+            assertThat(result?.deliveryStatus).isEqualTo(AlertDeliveryStatus.SENT)
         }
 
     @Test
-    fun `getLatestSuccessfulCheckForAlert returns null when only failed attempts exist`() =
+    fun `getLatestSuccessfulCheckForAlertAndNotifier returns null when no successful send exists`() =
         runTest {
             insertAlertConfig(id = 1L)
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 1_000L,
-                    alertStateValue = 15,
-                    alertTriggered = false,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.EMAIL,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.FAILED,
+                notifierType = NotifierType.EMAIL,
             )
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 2_000L,
-                    alertStateValue = 80,
-                    alertTriggered = false,
-                    alertType = AlertType.BATTERY,
-                    notifierType = null,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 2_000L,
+                status = AlertDeliveryStatus.NOT_TRIGGERED,
+                notifierType = null,
             )
 
-            val result = dao.getLatestSuccessfulCheckForAlert(1L).first()
+            val result = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
 
             assertThat(result).isNull()
         }
 
     @Test
-    fun `getLatestSuccessfulCheckForAlert scopes result to requested alert`() =
+    fun `getLatestSuccessfulCheckForAlertAndNotifier scopes result by notifier`() =
+        runTest {
+            insertAlertConfig(id = 1L)
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
+            )
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 2_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.TELEGRAM,
+            )
+
+            val emailResult = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
+            val telegramResult = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.TELEGRAM).first()
+
+            assertThat(emailResult?.notifierType).isEqualTo(NotifierType.EMAIL)
+            assertThat(emailResult?.checkedAt).isEqualTo(1_000L)
+            assertThat(telegramResult?.notifierType).isEqualTo(NotifierType.TELEGRAM)
+            assertThat(telegramResult?.checkedAt).isEqualTo(2_000L)
+        }
+
+    @Test
+    fun `getLatestSuccessfulCheckForAlertAndNotifier scopes result by alert`() =
         runTest {
             insertAlertConfig(id = 1L)
             insertAlertConfig(id = 2L)
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 1L,
-                    checkedAt = 1_000L,
-                    alertStateValue = 15,
-                    alertTriggered = true,
-                    alertType = AlertType.BATTERY,
-                    notifierType = NotifierType.EMAIL,
-                ),
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
             )
-            dao.insert(
-                AlertCheckLogEntity(
-                    alertConfigId = 2L,
-                    checkedAt = 2_000L,
-                    alertStateValue = 5,
-                    alertTriggered = true,
-                    alertType = AlertType.STORAGE,
-                    notifierType = NotifierType.WEBHOOK_REST_API,
-                ),
+            insertLog(
+                alertConfigId = 2L,
+                checkedAt = 2_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
             )
 
-            val result = dao.getLatestSuccessfulCheckForAlert(1L).first()
+            val result = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
 
             assertThat(result?.alertConfigId).isEqualTo(1L)
             assertThat(result?.checkedAt).isEqualTo(1_000L)
@@ -189,6 +177,25 @@ class AlertCheckLogDaoTest {
                 type = AlertType.BATTERY,
                 batteryPercentage = 20,
                 storageMinSpaceGb = 0,
+            ),
+        )
+    }
+
+    private suspend fun insertLog(
+        alertConfigId: Long,
+        checkedAt: Long,
+        status: AlertDeliveryStatus,
+        notifierType: NotifierType?,
+    ) {
+        dao.insert(
+            AlertCheckLogEntity(
+                alertConfigId = alertConfigId,
+                checkedAt = checkedAt,
+                alertStateValue = 15,
+                alertTriggered = status == AlertDeliveryStatus.SENT,
+                alertType = AlertType.BATTERY,
+                notifierType = notifierType,
+                deliveryStatus = status,
             ),
         )
     }

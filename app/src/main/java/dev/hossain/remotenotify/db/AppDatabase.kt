@@ -3,6 +3,8 @@ package dev.hossain.remotenotify.db
 import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Room database for the weather alert app.
@@ -12,7 +14,7 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [AlertConfigEntity::class, AlertCheckLogEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
     // https://developer.android.com/training/data-storage/room/migrating-db-versions
     // https://github.com/hossain-khan/android-weather-alert/issues/272#issuecomment-2629512823
@@ -26,4 +28,29 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun notificationDao(): AlertConfigDao
 
     abstract fun alertCheckLogDao(): AlertCheckLogDao
+
+    companion object {
+        /**
+         * Adds `delivery_status` to check logs and backfills existing rows from the legacy
+         * `is_alert_triggered` / `notifier_type` columns.
+         */
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "ALTER TABLE alert_check_log ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'NOT_TRIGGERED'",
+                    )
+                    db.execSQL(
+                        """
+                        UPDATE alert_check_log
+                        SET delivery_status = CASE
+                            WHEN is_alert_triggered = 1 THEN 'SENT'
+                            WHEN notifier_type IS NOT NULL THEN 'SKIPPED'
+                            ELSE 'NOT_TRIGGERED'
+                        END
+                        """.trimIndent(),
+                    )
+                }
+            }
+    }
 }
