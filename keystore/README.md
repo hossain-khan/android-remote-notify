@@ -15,14 +15,17 @@ See https://developer.android.com/studio/publish/app-signing#debug-mode
 Release builds are signed by workflows using securely stored keystore files and credentials.
 As soon as a tagged release is created, the release workflow signs the APK using the production keystore and uploads it to GitHub Releases.
 
-Release builds **never silently fall back to the debug keystore**. A release build requires:
+Release builds **never silently fall back to the debug keystore**. A release build requires one of:
 
-- `KEYSTORE_FILE` — path to the keystore file
-- `KEYSTORE_PASSWORD` — keystore password
-- `KEY_ALIAS` — key alias
-- `KEY_PASSWORD` (optional) — key password if different from the keystore password
+1. **Environment variables** (CLI local release or CI):
+   - `KEYSTORE_FILE` — path to the keystore file
+   - `KEYSTORE_PASSWORD` — keystore password
+   - `KEY_ALIAS` — key alias
+   - `KEY_PASSWORD` (optional) — key password if different from the keystore password
+2. **Android Studio's Generate Signed App Bundle or APK wizard**:
+   - Android Studio passes the selected keystore via Gradle's `android.injected.signing.*` properties (`store.file`, `store.password`, `key.alias`, `key.password`) rather than shell environment variables, so `app/build.gradle.kts` accepts those properties directly and lets AGP sign the release artifact.
 
-If these are not configured, `assembleRelease` / `bundleRelease` fail with an explanatory error.
+If neither is configured, `assembleRelease` / `bundleRelease` fail with an explanatory error.
 
 For a **non-distributable local or CI snapshot** build that may be signed with the debug keystore, explicitly opt in:
 

@@ -20,46 +20,78 @@ plugins {
 }
 
 // Release signing must never silently fall back to the debug keystore. A real release keystore is
-// configured via environment variables; local/CI snapshot builds can explicitly opt in to debug signing.
+// configured via environment variables or Android Studio's injected signing properties; local/CI
+// snapshot builds can explicitly opt in to debug signing.
 // Read through providers so Gradle records these values as configuration-cache inputs and never reuses
 // a cached signing decision after the environment changes.
 val envReleaseKeystoreFile = providers.environmentVariable("KEYSTORE_FILE").orNull?.takeIf { it.isNotBlank() }
 val envKeystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
 val envKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
 val envKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val injectedStoreFile = providers.gradleProperty("android.injected.signing.store.file").orNull?.takeIf { it.isNotBlank() }
+val injectedStorePassword = providers.gradleProperty("android.injected.signing.store.password").orNull?.takeIf { it.isNotBlank() }
+val injectedKeyAlias = providers.gradleProperty("android.injected.signing.key.alias").orNull?.takeIf { it.isNotBlank() }
 val envAllowDebugSigning = providers.environmentVariable("ALLOW_DEBUG_RELEASE_SIGNING").orNull
 val gradleAllowDebugSigning = providers.gradleProperty("allowDebugReleaseSigning").orNull
 val allowDebugReleaseSigning =
     envAllowDebugSigning?.equals("true", ignoreCase = true) == true ||
         gradleAllowDebugSigning?.toBoolean() == true
 
+fun validateKeystoreConfig(
+    storeFilePath: String,
+    storePassword: String?,
+    keyAlias: String?,
+    storeFileVarName: String,
+    passwordVarName: String,
+    aliasVarName: String,
+): String? {
+    val missingCredentials =
+        buildList {
+            if (storePassword == null) add(passwordVarName)
+            if (keyAlias == null) add(aliasVarName)
+        }
+    val keystoreFile = rootProject.file(storeFilePath)
+    return when {
+        missingCredentials.isNotEmpty() ->
+            "Release signing is misconfigured: ${missingCredentials.joinToString()} must be set " +
+                "when $storeFileVarName is set."
+
+        !keystoreFile.exists() ->
+            "Release keystore file not found: ${keystoreFile.absolutePath}"
+
+        else -> null
+    }
+}
+
 val releaseSigningError: String? =
     when {
-        envReleaseKeystoreFile != null -> {
-            val missingCredentials =
-                buildList {
-                    if (envKeystorePassword == null) add("KEYSTORE_PASSWORD")
-                    if (envKeyAlias == null) add("KEY_ALIAS")
-                }
-            val keystoreFile = rootProject.file(envReleaseKeystoreFile)
-            when {
-                missingCredentials.isNotEmpty() ->
-                    "Release signing is misconfigured: ${missingCredentials.joinToString()} must be set " +
-                        "when KEYSTORE_FILE is set."
+        injectedStoreFile != null ->
+            validateKeystoreConfig(
+                storeFilePath = injectedStoreFile,
+                storePassword = injectedStorePassword,
+                keyAlias = injectedKeyAlias,
+                storeFileVarName = "android.injected.signing.store.file",
+                passwordVarName = "android.injected.signing.store.password",
+                aliasVarName = "android.injected.signing.key.alias",
+            )
 
-                !keystoreFile.exists() ->
-                    "Release keystore file not found: ${keystoreFile.absolutePath}"
-
-                else -> null
-            }
-        }
+        envReleaseKeystoreFile != null ->
+            validateKeystoreConfig(
+                storeFilePath = envReleaseKeystoreFile,
+                storePassword = envKeystorePassword,
+                keyAlias = envKeyAlias,
+                storeFileVarName = "KEYSTORE_FILE",
+                passwordVarName = "KEYSTORE_PASSWORD",
+                aliasVarName = "KEY_ALIAS",
+            )
 
         allowDebugReleaseSigning -> null
 
         else ->
             """
             Release signing is not configured. Set KEYSTORE_FILE, KEYSTORE_PASSWORD and KEY_ALIAS
-            (and optionally KEY_PASSWORD) to sign a release build with a real keystore.
+            (and optionally KEY_PASSWORD) to sign a release build with a real keystore,
+            or use Android Studio's "Generate Signed App Bundle or APK" wizard.
 
             To build a non-distributable snapshot signed with the debug keystore, explicitly opt in:
               ALLOW_DEBUG_RELEASE_SIGNING=true ./gradlew assembleRelease
@@ -109,24 +141,33 @@ android {
         }
         create("release") {
             if (releaseSigningError == null) {
-                if (envReleaseKeystoreFile != null) {
-                    // Real release signing via environment variables (local release or CI).
-                    val keystorePassword = checkNotNull(envKeystorePassword)
-                    storeFile = rootProject.file(envReleaseKeystoreFile)
-                    storePassword = keystorePassword
-                    keyAlias = checkNotNull(envKeyAlias)
-                    // Use KEY_PASSWORD if set, otherwise fall back to KEYSTORE_PASSWORD
-                    keyPassword = envKeyPassword ?: keystorePassword
-                } else {
-                    // Explicit opt-in for non-distributable local/CI snapshot builds only.
-                    logger.warn(
-                        "WARNING: Release build is signed with the DEBUG keystore because debug release " +
-                            "signing was explicitly enabled. Do not distribute this artifact.",
-                    )
-                    storeFile = file("../keystore/debug.keystore")
-                    storePassword = "android"
-                    keyAlias = "androiddebugkey"
-                    keyPassword = "android"
+                when {
+                    injectedStoreFile != null -> {
+                        // Android Studio's Generate Signed App Bundle / APK wizard injects signing
+                        // via -Pandroid.injected.signing.*; AGP applies those properties directly.
+                    }
+
+                    envReleaseKeystoreFile != null -> {
+                        // Real release signing via environment variables (local release or CI).
+                        val keystorePassword = checkNotNull(envKeystorePassword)
+                        storeFile = rootProject.file(envReleaseKeystoreFile)
+                        storePassword = keystorePassword
+                        keyAlias = checkNotNull(envKeyAlias)
+                        // Use KEY_PASSWORD if set, otherwise fall back to KEYSTORE_PASSWORD
+                        keyPassword = envKeyPassword ?: keystorePassword
+                    }
+
+                    else -> {
+                        // Explicit opt-in for non-distributable local/CI snapshot builds only.
+                        logger.warn(
+                            "WARNING: Release build is signed with the DEBUG keystore because debug release " +
+                                "signing was explicitly enabled. Do not distribute this artifact.",
+                        )
+                        storeFile = file("../keystore/debug.keystore")
+                        storePassword = "android"
+                        keyAlias = "androiddebugkey"
+                        keyPassword = "android"
+                    }
                 }
             }
         }
