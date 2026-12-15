@@ -184,40 +184,23 @@ class NotificationMediumListPresenter
             val workerIntervalMinutes by appPreferencesDataStore.workerIntervalFlow
                 .collectAsState(initial = DEFAULT_PERIODIC_INTERVAL_MINUTES)
 
+            // Helper function to update the list
+            suspend fun updateNotifierList() {
+                notifierMediumInfoList = buildNotifierMediumInfoList(notifiers)
+            }
+
             val configureMediumNavigator =
                 rememberAnsweringNavigator<ConfigureNotificationMediumScreen.ConfigurationResult>(navigator) { result ->
                     Timber.d("ConfigureNotificationMediumScreen result received: $result")
-                    when (result) {
-                        is ConfigureNotificationMediumScreen.ConfigurationResult.Configured -> {
-                            scope.launch {
-                                Timber.d("Notifier configured: ${result.notifierType}, ensuring monitoring is scheduled")
-                                alertMonitoringScheduler.ensureScheduled()
-                            }
+                    scope.launch {
+                        if (result is ConfigureNotificationMediumScreen.ConfigurationResult.Configured) {
+                            Timber.d("Notifier configured: ${result.notifierType}, ensuring monitoring is scheduled")
                         }
-
-                        ConfigureNotificationMediumScreen.ConfigurationResult.NotConfigured -> {
-                            // Test config can persist credentials before returning; reconcile schedule either way.
-                            scope.launch {
-                                alertMonitoringScheduler.ensureScheduled()
-                            }
-                        }
+                        // Refresh list even on NotConfigured because test config can persist credentials before returning.
+                        updateNotifierList()
+                        alertMonitoringScheduler.ensureScheduled()
                     }
                 }
-
-            // Helper function to update the list
-            suspend fun updateNotifierList() {
-                notifierMediumInfoList =
-                    notifiers
-                        .sortedBy { it.notifierType.displayName }
-                        .map { sender ->
-                            NotificationMediumListScreen.NotifierMediumInfo(
-                                notifierType = sender.notifierType,
-                                name = sender.notifierType.displayName,
-                                isConfigured = sender.hasValidConfig(),
-                                configPreviewText = if (sender.hasValidConfig()) sender.getConfig().configPreviewText() else null,
-                            )
-                        }
-            }
 
             // Load initial state
             LaunchedEffect(Unit) {
@@ -288,6 +271,25 @@ class NotificationMediumListPresenter
             fun create(navigator: Navigator): NotificationMediumListPresenter
         }
     }
+
+/**
+ * Builds sorted [NotificationMediumListScreen.NotifierMediumInfo] items from [notifiers],
+ * evaluating [NotificationSender.hasValidConfig] once per sender.
+ */
+internal suspend fun buildNotifierMediumInfoList(
+    notifiers: Set<NotificationSender>,
+): List<NotificationMediumListScreen.NotifierMediumInfo> =
+    notifiers
+        .sortedBy { it.notifierType.displayName }
+        .map { sender ->
+            val isConfigured = sender.hasValidConfig()
+            NotificationMediumListScreen.NotifierMediumInfo(
+                notifierType = sender.notifierType,
+                name = sender.notifierType.displayName,
+                isConfigured = isConfigured,
+                configPreviewText = if (isConfigured) sender.getConfig().configPreviewText() else null,
+            )
+        }
 
 /**
  * Composable function for the notification medium list UI.
