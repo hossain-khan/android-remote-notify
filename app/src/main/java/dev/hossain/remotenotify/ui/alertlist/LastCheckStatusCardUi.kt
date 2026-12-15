@@ -126,6 +126,14 @@ internal fun LastCheckStatusCardUi(
                                 )
                             }
 
+                            AlertDeliveryStatus.UNCONFIRMED -> {
+                                Text(
+                                    text = "Alert triggered (delivery unconfirmed)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
                             AlertDeliveryStatus.SKIPPED, AlertDeliveryStatus.NOT_TRIGGERED -> {
                                 Unit
                             }

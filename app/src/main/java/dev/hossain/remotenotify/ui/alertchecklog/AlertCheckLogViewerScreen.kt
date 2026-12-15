@@ -487,6 +487,7 @@ fun AlertCheckLogViewerUi(
                                                     AlertDeliveryStatus.SENT -> "Alert Sent"
                                                     AlertDeliveryStatus.FAILED -> "Delivery Failed"
                                                     AlertDeliveryStatus.SKIPPED -> "Delivery Skipped"
+                                                    AlertDeliveryStatus.UNCONFIRMED -> "Alert Triggered (Unconfirmed)"
                                                     AlertDeliveryStatus.NOT_TRIGGERED -> "Alert Not Triggered"
                                                 }
                                             }\n",
@@ -773,8 +774,13 @@ private fun LogItemCard(
     val cardColor by animateColorAsState(
         when (log.deliveryStatus) {
             AlertDeliveryStatus.SENT -> MaterialTheme.colorScheme.errorContainer
+
             AlertDeliveryStatus.FAILED -> MaterialTheme.colorScheme.surfaceVariant
-            AlertDeliveryStatus.SKIPPED, AlertDeliveryStatus.NOT_TRIGGERED -> MaterialTheme.colorScheme.surface
+
+            AlertDeliveryStatus.SKIPPED,
+            AlertDeliveryStatus.UNCONFIRMED,
+            AlertDeliveryStatus.NOT_TRIGGERED,
+            -> MaterialTheme.colorScheme.surface
         },
         label = "cardColor",
     )
@@ -790,6 +796,10 @@ private fun LogItemCard(
 
             AlertDeliveryStatus.SKIPPED -> {
                 "Alert triggered · Delivery skipped for ${log.notifierType?.displayName ?: "N/A"}"
+            }
+
+            AlertDeliveryStatus.UNCONFIRMED -> {
+                "Alert triggered · Delivery unconfirmed via ${log.notifierType?.displayName ?: "N/A"}"
             }
 
             AlertDeliveryStatus.NOT_TRIGGERED -> {

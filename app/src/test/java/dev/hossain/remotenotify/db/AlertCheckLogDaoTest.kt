@@ -121,6 +121,22 @@ class AlertCheckLogDaoTest {
         }
 
     @Test
+    fun `getLatestSuccessfulCheckForAlertAndNotifier ignores unconfirmed legacy rows`() =
+        runTest {
+            insertAlertConfig(id = 1L)
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.UNCONFIRMED,
+                notifierType = NotifierType.EMAIL,
+            )
+
+            val result = dao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
+
+            assertThat(result).isNull()
+        }
+
+    @Test
     fun `getLatestSuccessfulCheckForAlertAndNotifier scopes result by notifier`() =
         runTest {
             insertAlertConfig(id = 1L)

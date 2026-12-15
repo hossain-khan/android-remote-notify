@@ -52,7 +52,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun `migrate 3 to 4 backfills delivery status for existing logs`() {
+    fun `migrate 3 to 4 marks legacy triggered rows unconfirmed and backfills other statuses`() {
         insertV3Log(id = 1L, checkedAt = 1_000L, triggered = true, notifierType = "EMAIL")
         insertV3Log(id = 2L, checkedAt = 2_000L, triggered = false, notifierType = null)
         insertV3Log(id = 3L, checkedAt = 3_000L, triggered = false, notifierType = "EMAIL")
@@ -66,9 +66,11 @@ class AppDatabaseMigrationTest {
             }
         }
 
+        // Legacy triggered rows are not trusted as SENT because the old worker recorded
+        // non-throwing HTTP failures as triggered. They must not suppress retries after upgrade.
         assertThat(statuses)
             .containsExactly(
-                1L to "SENT",
+                1L to "UNCONFIRMED",
                 2L to "NOT_TRIGGERED",
                 3L to "SKIPPED",
             ).inOrder()

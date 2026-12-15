@@ -82,6 +82,26 @@ class AlertCheckLogTest {
     }
 
     @Test
+    fun `AlertCheckLogEntity toAlertCheckLog preserves unconfirmed legacy status`() {
+        val entity =
+            AlertCheckLogEntity(
+                id = 4L,
+                alertConfigId = 103L,
+                checkedAt = 1710500000000L,
+                alertStateValue = 15,
+                alertTriggered = true,
+                alertType = AlertType.BATTERY,
+                notifierType = NotifierType.EMAIL,
+                deliveryStatus = AlertDeliveryStatus.UNCONFIRMED,
+            )
+
+        val result = entity.toAlertCheckLog()
+
+        assertThat(result.deliveryStatus).isEqualTo(AlertDeliveryStatus.UNCONFIRMED)
+        assertThat(result.deliveryStatus.isAlertTriggered).isTrue()
+    }
+
+    @Test
     fun `AlertLogWithConfig toAlertCheckLog converts with config data`() {
         val logEntity =
             AlertCheckLogEntity(

@@ -13,6 +13,13 @@ enum class AlertDeliveryStatus {
     /** Alert threshold was met, but delivery was intentionally skipped (e.g., email quota for periodic alerts). */
     SKIPPED,
 
+    /**
+     * Legacy log recorded before delivery outcomes were tracked reliably. The alert threshold was met,
+     * but whether the notification was actually delivered cannot be confirmed. Excluded from
+     * successful-send deduplication so it cannot suppress a retry after upgrade.
+     */
+    UNCONFIRMED,
+
     /** Alert threshold was not met, so no notification was sent. */
     NOT_TRIGGERED,
     ;
