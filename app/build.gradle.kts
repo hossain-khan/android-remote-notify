@@ -111,9 +111,9 @@ android {
         applicationId = "dev.hossain.remotenotify"
         minSdk = 30
         targetSdk = 37
-        versionCode = 31
+        versionCode = 32
         // 📣 Don't forget to update release notes! 🤓
-        versionName = "1.26"
+        versionName = "1.27"
 
         // Read key or other properties from local.properties
         val localProperties =

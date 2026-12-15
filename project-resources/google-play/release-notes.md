@@ -11,6 +11,17 @@
 
 -----------------------------------------------------------------------------
 
+## Release v1.27
+- 🎨 Refined Material 3 UI/UX across the entire app:
+  - **Logs History:** Added tonal card separation, status pill badges, expand/collapse chevrons, quick inline filter chips (`Triggered Only`, `Battery`, `Storage`), and improved filter bottom sheet alignment and touch targets.
+  - **Home / Remote Alerts:** Unified card elevation and alignment, clarified storage free space display (`X / Y GB free`), simplified check status copy, added a `View All Logs` tonal button, and added a delete confirmation dialog.
+  - **Notification Mediums:** Improved card contrast, neutral unconfigured state styling, safer reset confirmation dialog, and a live duration badge on Check Frequency.
+  - **Configure Mediums:** Standardized all configuration forms on `OutlinedTextField` with clear actions, unified Email info/quota callout cards, and added a `Sample Payload` header.
+  - **Add / Edit Alert:** Added check mode descriptions, threshold pill badges with slider scale labels, tonal summary cards, and tighter spacing so the battery optimization reminder fits cleanly.
+- 🛠️ Developer Portal: Added a **Seed Sample Logs** option to populate diverse test log records across all delivery statuses and notification channels.
+
+Full changelog: https://github.com/hossain-khan/android-remote-notify/releases/tag/v1.27
+
 ## Release v1.26
 - 🐞 Fixed notification delivery tracking: failed deliveries are no longer recorded as sent, each notification channel retries independently, and check history now shows Sent / Failed / Skipped / Unconfirmed outcomes.
 - ⏰ Guaranteed periodic monitoring: the background schedule now self-heals on app start, updates after notifier or interval changes, restores after configuration import, and cancels when no notifier is configured.
