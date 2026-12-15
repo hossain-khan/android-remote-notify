@@ -64,6 +64,18 @@ interface AlertCheckLogDao {
     @Query("DELETE FROM alert_check_log WHERE alert_config_id = :alertConfigId")
     suspend fun deleteLogsForAlert(alertConfigId: Long)
 
+    @Query("DELETE FROM alert_check_log")
+    suspend fun deleteAllCheckLogs()
+
+    @Query("SELECT COUNT(*) FROM alert_check_log")
+    fun getCheckLogCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM alert_check_log WHERE delivery_status != 'NOT_TRIGGERED'")
+    fun getTriggeredCheckLogCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM alert_check_log WHERE delivery_status = 'FAILED'")
+    fun getFailedCheckLogCount(): Flow<Int>
+
     @Query(
         """
         SELECT * FROM alert_check_log 

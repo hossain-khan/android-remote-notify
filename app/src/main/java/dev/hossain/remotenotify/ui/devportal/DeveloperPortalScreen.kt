@@ -1,5 +1,7 @@
 package dev.hossain.remotenotify.ui.devportal
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -35,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,6 +52,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -61,16 +66,19 @@ import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.remotenotify.BuildConfig
 import dev.hossain.remotenotify.analytics.Analytics
 import dev.hossain.remotenotify.data.AppPreferencesDataStore
+import dev.hossain.remotenotify.data.EmailQuotaManager
 import dev.hossain.remotenotify.data.RemoteAlertRepository
+import dev.hossain.remotenotify.model.AlertMode
 import dev.hossain.remotenotify.model.RemoteAlert
 import dev.hossain.remotenotify.monitor.BatteryMonitor
 import dev.hossain.remotenotify.monitor.StorageMonitor
-import dev.hossain.remotenotify.notifier.NotificationSender
 import dev.hossain.remotenotify.notifier.NotifierType
 import dev.hossain.remotenotify.theme.ComposeAppTheme
 import dev.hossain.remotenotify.ui.addalert.BatteryOptimizationBottomSheet
-import dev.hossain.remotenotify.ui.alertlist.AlertsListScreen
+import dev.hossain.remotenotify.ui.alertchecklog.AlertCheckLogViewerScreen
 import dev.hossain.remotenotify.utils.BatteryOptimizationHelper
+import dev.hossain.remotenotify.utils.findActivity
+import dev.hossain.remotenotify.utils.formatTimeElapsed
 import dev.hossain.remotenotify.worker.DEVICE_VITALS_CHECKER_DEBUG_WORKER_ID
 import dev.hossain.remotenotify.worker.DEVICE_VITALS_CHECKER_WORKER_ID
 import dev.hossain.remotenotify.worker.sendOneTimeWorkRequest
@@ -78,6 +86,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
@@ -91,21 +100,27 @@ data object DeveloperPortalScreen : Screen {
     data class State(
         val currentBatteryLevel: Int,
         val currentStorageGb: Long,
-        val maxStorageGb: Long,
+        val totalStorageGb: Long,
         val buildVersion: String,
+        val deviceInfo: String,
         val isSimulating: Boolean,
         val simulationResult: String?,
         val testingChannel: NotifierType?,
+        val isTestingAllChannels: Boolean,
         val channelTestResults: Map<NotifierType, Boolean?>,
         val configuredChannels: Set<NotifierType>,
         val configuredAlertsCount: Int,
         val totalChecks: Int,
         val triggeredAlerts: Int,
+        val failedDeliveries: Int,
         val showClearLogsDialog: Boolean,
-        val isBatteryOptimizationEnabled: Boolean,
+        val isIgnoringBatteryOptimizations: Boolean,
         val showBatteryOptSheet: Boolean,
         val oneTimeWorkState: String?,
         val periodicWorkState: String?,
+        val lastRunTimeMs: Long?,
+        val nextRunTimeMs: Long?,
+        val emailQuotaRemaining: Int?,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -120,11 +135,25 @@ data object DeveloperPortalScreen : Screen {
             val simulatedStorageGb: Int,
         ) : Event
 
+        data class SimulatePeriodicBatteryReport(
+            val simulatedLevel: Int,
+        ) : Event
+
+        data class SimulatePeriodicStorageReport(
+            val simulatedStorageGb: Int,
+        ) : Event
+
         data class TestNotificationChannel(
             val channelType: NotifierType,
         ) : Event
 
-        data object NavigateToAlertsList : Event
+        data object TestAllChannels : Event
+
+        data object ResetEmailQuota : Event
+
+        data object ClearSimulationResult : Event
+
+        data object NavigateToAlertLogs : Event
 
         data object ShowClearLogsDialog : Event
 
@@ -152,8 +181,9 @@ class DeveloperPortalPresenter
         private val batteryMonitor: BatteryMonitor,
         private val storageMonitor: StorageMonitor,
         private val repository: RemoteAlertRepository,
-        private val notifiers: Set<@JvmSuppressWildcards NotificationSender>,
+        private val alertSender: DeveloperPortalAlertSender,
         private val appPreferencesDataStore: AppPreferencesDataStore,
+        private val emailQuotaManager: EmailQuotaManager,
     ) : Presenter<DeveloperPortalScreen.State> {
         @Composable
         override fun present(): DeveloperPortalScreen.State {
@@ -162,12 +192,18 @@ class DeveloperPortalPresenter
             var isSimulating by remember { mutableStateOf(false) }
             var simulationResult by remember { mutableStateOf<String?>(null) }
             var testingChannel by remember { mutableStateOf<NotifierType?>(null) }
+            var isTestingAllChannels by remember { mutableStateOf(false) }
             var channelTestResults by remember { mutableStateOf<Map<NotifierType, Boolean?>>(emptyMap()) }
             var showClearLogsDialog by remember { mutableStateOf(false) }
             var showBatteryOptSheet by remember { mutableStateOf(false) }
-            var isBatteryOptimizationEnabled by remember { mutableStateOf(false) }
+            var isIgnoringBatteryOptimizations by remember {
+                mutableStateOf(BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context))
+            }
             var oneTimeWorkState by remember { mutableStateOf<String?>(null) }
             var periodicWorkState by remember { mutableStateOf<String?>(null) }
+            var lastRunTimeMs by remember { mutableStateOf<Long?>(null) }
+            var nextRunTimeMs by remember { mutableStateOf<Long?>(null) }
+            var emailQuotaRemaining by remember { mutableStateOf<Int?>(null) }
 
             LaunchedImpressionEffect {
                 analytics.logScreenView(DeveloperPortalScreen::class)
@@ -176,26 +212,24 @@ class DeveloperPortalPresenter
             // Get current device status
             val currentBatteryLevel = batteryMonitor.getBatteryLevel()
             val currentStorageGb = storageMonitor.getAvailableStorageInGB()
-            val maxStorageGb =
+            // Keep the measured total (do not inflate small volumes for the slider's convenience).
+            val totalStorageGb = remember { storageMonitor.getTotalStorageInGB() }
+            val deviceInfo =
                 remember {
-                    val rounded = ((currentStorageGb + 9) / 10) * 10
-                    maxOf(rounded, 10) // Ensure at least 10 for valid slider range
+                    "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · " +
+                        "Android ${android.os.Build.VERSION.RELEASE}"
                 }
 
             // Get configured notification channels
             var configuredChannels by remember { mutableStateOf<Set<NotifierType>>(emptySet()) }
 
             LaunchedEffect(Unit) {
-                configuredChannels =
-                    notifiers
-                        .filter { it.hasValidConfig() }
-                        .map { it.notifierType }
-                        .toSet()
-                isBatteryOptimizationEnabled = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+                configuredChannels = alertSender.configuredChannels()
+                emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
 
-                // Observe WorkManager status
-                val workManager = WorkManager.getInstance(context)
-                workManager
+                // Observe one-time WorkManager status
+                WorkManager
+                    .getInstance(context)
                     .getWorkInfosForUniqueWorkFlow(DEVICE_VITALS_CHECKER_DEBUG_WORKER_ID)
                     .collect { workInfos ->
                         oneTimeWorkState = workInfos.firstOrNull()?.let { workInfo ->
@@ -208,33 +242,67 @@ class DeveloperPortalPresenter
                                 WorkInfo.State.CANCELLED -> "🛑 Cancelled"
                             }
                         } ?: "Not scheduled"
+                        // Worker runs can consume email quota; keep the card in sync.
+                        emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
                     }
             }
 
             LaunchedEffect(Unit) {
-                val workManager = WorkManager.getInstance(context)
-                workManager
+                // Observe periodic WorkManager status, last run, and next run
+                WorkManager
+                    .getInstance(context)
                     .getWorkInfosForUniqueWorkFlow(DEVICE_VITALS_CHECKER_WORKER_ID)
                     .collect { workInfos ->
-                        periodicWorkState = workInfos.firstOrNull()?.let { workInfo ->
-                            when (workInfo.state) {
-                                WorkInfo.State.ENQUEUED -> "⏳ Scheduled"
-                                WorkInfo.State.RUNNING -> "🔄 Running"
-                                else -> workInfo.state.name
+                        val workInfo = workInfos.firstOrNull()
+                        periodicWorkState =
+                            workInfo?.let {
+                                when (it.state) {
+                                    WorkInfo.State.ENQUEUED -> "⏳ Scheduled"
+                                    WorkInfo.State.RUNNING -> "🔄 Running"
+                                    else -> it.state.name
+                                }
+                            } ?: "Not scheduled"
+                        // WorkManager clears progress when a run completes; the durable latest
+                        // check-log timestamp is used for "last run" instead.
+                        nextRunTimeMs =
+                            workInfo?.nextScheduleTimeMillis?.takeIf {
+                                it > 0L && it != Long.MAX_VALUE
                             }
-                        } ?: "Not scheduled"
+                        // Periodic runs can also consume email quota.
+                        emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
                     }
             }
 
-            // Get log statistics
-            val logStats by produceState(Triple(0, 0, 0)) {
-                repository.getAllAlertCheckLogs().collect { logs ->
-                    value =
-                        Triple(
-                            logs.size, // total checks
-                            logs.count { it.deliveryStatus.isAlertTriggered }, // triggered alerts (sent, failed, or skipped)
-                            0,
-                        )
+            // Refresh battery optimization status when returning from system settings.
+            DisposableEffect(Unit) {
+                val activity = context.findActivity()
+                val observer =
+                    LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            isIgnoringBatteryOptimizations =
+                                BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
+                        }
+                    }
+                activity?.lifecycle?.addObserver(observer)
+                onDispose { activity?.lifecycle?.removeObserver(observer) }
+            }
+
+            // Get accurate log statistics (not capped to the log viewer page size)
+            val totalChecks by produceState(0) {
+                repository.getCheckLogCount().collect { value = it }
+            }
+            val triggeredAlerts by produceState(0) {
+                repository.getTriggeredCheckLogCount().collect { value = it }
+            }
+            val failedDeliveries by produceState(0) {
+                repository.getFailedCheckLogCount().collect { value = it }
+            }
+
+            // Durable "last run" proxy: the latest alert check log survives worker completion.
+            LaunchedEffect(Unit) {
+                repository.getLatestCheckLog().collect {
+                    lastRunTimeMs = it?.checkedOn
+                    emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
                 }
             }
 
@@ -254,24 +322,55 @@ class DeveloperPortalPresenter
                     append(")")
                 }
 
+            suspend fun simulateAlert(
+                label: String,
+                alert: RemoteAlert,
+            ) {
+                if (isTestingAllChannels || testingChannel != null) {
+                    simulationResult = "✗ Finish the channel test before simulating an alert."
+                    return
+                }
+                isSimulating = true
+                simulationResult = null
+                try {
+                    Timber.d("Simulating $label")
+                    val result = alertSender.sendToAll(alert)
+                    simulationResult = bulkResultMessage(label, result)
+                    emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to simulate $label")
+                    simulationResult = "✗ Error: ${e.message}"
+                } finally {
+                    isSimulating = false
+                }
+            }
+
             return DeveloperPortalScreen.State(
                 currentBatteryLevel = currentBatteryLevel,
                 currentStorageGb = currentStorageGb,
-                maxStorageGb = maxStorageGb,
+                totalStorageGb = totalStorageGb,
                 buildVersion = buildVersion,
+                deviceInfo = deviceInfo,
                 isSimulating = isSimulating,
                 simulationResult = simulationResult,
                 testingChannel = testingChannel,
+                isTestingAllChannels = isTestingAllChannels,
                 channelTestResults = channelTestResults,
                 configuredChannels = configuredChannels,
                 configuredAlertsCount = configuredAlertsCount,
-                totalChecks = logStats.first,
-                triggeredAlerts = logStats.second,
+                totalChecks = totalChecks,
+                triggeredAlerts = triggeredAlerts,
+                failedDeliveries = failedDeliveries,
                 showClearLogsDialog = showClearLogsDialog,
-                isBatteryOptimizationEnabled = isBatteryOptimizationEnabled,
+                isIgnoringBatteryOptimizations = isIgnoringBatteryOptimizations,
                 showBatteryOptSheet = showBatteryOptSheet,
                 oneTimeWorkState = oneTimeWorkState,
                 periodicWorkState = periodicWorkState,
+                lastRunTimeMs = lastRunTimeMs,
+                nextRunTimeMs = nextRunTimeMs,
+                emailQuotaRemaining = emailQuotaRemaining,
             ) { event ->
                 when (event) {
                     DeveloperPortalScreen.Event.GoBack -> {
@@ -280,142 +379,99 @@ class DeveloperPortalPresenter
 
                     is DeveloperPortalScreen.Event.SimulateBatteryAlert -> {
                         scope.launch {
-                            isSimulating = true
-                            simulationResult = null
-                            try {
-                                Timber.d("Simulating battery alert at ${event.simulatedLevel}%")
-
-                                // Create test battery alert with simulated value
-                                val testAlert =
+                            simulateAlert(
+                                label = "Battery alert",
+                                alert =
                                     RemoteAlert.BatteryAlert(
-                                        alertId = -1L, // Test ID
-                                        batteryPercentage = 20, // Threshold
+                                        alertId = -1L,
+                                        batteryPercentage = 20,
                                         currentBatteryLevel = event.simulatedLevel,
-                                    )
-
-                                // Send to all configured notifiers
-                                var successCount = 0
-                                var failCount = 0
-
-                                notifiers.forEach { notifier ->
-                                    if (notifier.hasValidConfig()) {
-                                        val result = notifier.sendNotification(testAlert)
-                                        if (result) {
-                                            successCount++
-                                            Timber.d("✓ Sent test battery alert via ${notifier.notifierType}")
-                                        } else {
-                                            failCount++
-                                            Timber.e("✗ Failed to send test battery alert via ${notifier.notifierType}")
-                                        }
-                                    }
-                                }
-
-                                simulationResult =
-                                    if (successCount > 0) {
-                                        "✓ Battery alert sent! $successCount succeeded, $failCount failed"
-                                    } else {
-                                        "✗ No notifications sent. Configure at least one channel first."
-                                    }
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to simulate battery alert")
-                                simulationResult = "✗ Error: ${e.message}"
-                            } finally {
-                                isSimulating = false
-                            }
+                                    ),
+                            )
                         }
                     }
 
                     is DeveloperPortalScreen.Event.SimulateStorageAlert -> {
                         scope.launch {
-                            isSimulating = true
-                            simulationResult = null
-                            try {
-                                Timber.d("Simulating storage alert at ${event.simulatedStorageGb}GB")
-
-                                // Create test storage alert with simulated value
-                                val testAlert =
+                            simulateAlert(
+                                label = "Storage alert",
+                                alert =
                                     RemoteAlert.StorageAlert(
-                                        alertId = -1L, // Test ID
-                                        storageMinSpaceGb = 10, // Threshold
+                                        alertId = -1L,
+                                        storageMinSpaceGb = 10,
                                         currentStorageGb = event.simulatedStorageGb.toDouble(),
-                                    )
+                                    ),
+                            )
+                        }
+                    }
 
-                                // Send to all configured notifiers
-                                var successCount = 0
-                                var failCount = 0
+                    is DeveloperPortalScreen.Event.SimulatePeriodicBatteryReport -> {
+                        scope.launch {
+                            simulateAlert(
+                                label = "Battery status report",
+                                alert =
+                                    RemoteAlert.BatteryAlert(
+                                        alertId = -1L,
+                                        batteryPercentage = 20,
+                                        currentBatteryLevel = event.simulatedLevel,
+                                        alertMode = AlertMode.PERIODIC,
+                                    ),
+                            )
+                        }
+                    }
 
-                                notifiers.forEach { notifier ->
-                                    if (notifier.hasValidConfig()) {
-                                        val result = notifier.sendNotification(testAlert)
-                                        if (result) {
-                                            successCount++
-                                            Timber.d("✓ Sent test storage alert via ${notifier.notifierType}")
-                                        } else {
-                                            failCount++
-                                            Timber.e("✗ Failed to send test storage alert via ${notifier.notifierType}")
-                                        }
-                                    }
-                                }
-
-                                simulationResult =
-                                    if (successCount > 0) {
-                                        "✓ Storage alert sent! $successCount succeeded, $failCount failed"
-                                    } else {
-                                        "✗ No notifications sent. Configure at least one channel first."
-                                    }
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to simulate storage alert")
-                                simulationResult = "✗ Error: ${e.message}"
-                            } finally {
-                                isSimulating = false
-                            }
+                    is DeveloperPortalScreen.Event.SimulatePeriodicStorageReport -> {
+                        scope.launch {
+                            simulateAlert(
+                                label = "Storage status report",
+                                alert =
+                                    RemoteAlert.StorageAlert(
+                                        alertId = -1L,
+                                        storageMinSpaceGb = 10,
+                                        currentStorageGb = event.simulatedStorageGb.toDouble(),
+                                        alertMode = AlertMode.PERIODIC,
+                                    ),
+                            )
                         }
                     }
 
                     is DeveloperPortalScreen.Event.TestNotificationChannel -> {
                         scope.launch {
+                            if (isSimulating || isTestingAllChannels || testingChannel != null) {
+                                simulationResult = "✗ Wait for the current test to finish."
+                                return@launch
+                            }
                             testingChannel = event.channelType
                             simulationResult = null
                             try {
-                                Timber.d("Testing notification channel: ${event.channelType}")
-
-                                // Find the notifier for this channel type
-                                val notifier = notifiers.firstOrNull { it.notifierType == event.channelType }
-
-                                if (notifier == null) {
-                                    channelTestResults = channelTestResults + (event.channelType to false)
-                                    simulationResult = "✗ ${event.channelType.displayName} notifier not found"
-                                    return@launch
-                                }
-
-                                if (!notifier.hasValidConfig()) {
-                                    channelTestResults = channelTestResults + (event.channelType to false)
-                                    simulationResult =
-                                        "✗ ${event.channelType.displayName} not configured. " +
-                                        "Please set it up first."
-                                    return@launch
-                                }
-
-                                // Create test battery alert
-                                val testAlert =
-                                    RemoteAlert.BatteryAlert(
-                                        alertId = -1L, // Test ID
-                                        batteryPercentage = 20,
-                                        currentBatteryLevel = 15,
+                                val result =
+                                    alertSender.sendToChannel(
+                                        notifierType = event.channelType,
+                                        alert = testBatteryAlert(),
                                     )
-
-                                // Send test notification
-                                val result = notifier.sendNotification(testAlert)
-                                channelTestResults = channelTestResults + (event.channelType to result)
-
+                                channelTestResults =
+                                    channelTestResults + (event.channelType to (result == DeveloperPortalChannelResult.SENT))
                                 simulationResult =
-                                    if (result) {
-                                        "✓ ${event.channelType.displayName} test sent successfully!"
-                                    } else {
-                                        "✗ ${event.channelType.displayName} test failed"
-                                    }
+                                    when (result) {
+                                        DeveloperPortalChannelResult.SENT -> {
+                                            "✓ ${event.channelType.displayName} test sent successfully!"
+                                        }
 
-                                analytics.logScreenView(DeveloperPortalScreen::class)
+                                        DeveloperPortalChannelResult.FAILED -> {
+                                            "✗ ${event.channelType.displayName} test failed"
+                                        }
+
+                                        DeveloperPortalChannelResult.NOT_CONFIGURED -> {
+                                            "✗ ${event.channelType.displayName} not configured. Please set it up first."
+                                        }
+
+                                        DeveloperPortalChannelResult.NOT_FOUND -> {
+                                            "✗ ${event.channelType.displayName} notifier not found"
+                                        }
+                                    }
+                                emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Timber.e(e, "Failed to test channel: ${event.channelType}")
                                 channelTestResults = channelTestResults + (event.channelType to false)
@@ -426,8 +482,68 @@ class DeveloperPortalPresenter
                         }
                     }
 
-                    DeveloperPortalScreen.Event.NavigateToAlertsList -> {
-                        navigator.goTo(AlertsListScreen)
+                    DeveloperPortalScreen.Event.TestAllChannels -> {
+                        scope.launch {
+                            if (isSimulating || testingChannel != null) {
+                                simulationResult = "✗ Wait for the current test to finish."
+                                return@launch
+                            }
+                            isTestingAllChannels = true
+                            simulationResult = null
+                            try {
+                                val channels = alertSender.configuredChannels()
+                                if (channels.isEmpty()) {
+                                    simulationResult = "✗ No configured channels to test."
+                                    return@launch
+                                }
+                                var passed = 0
+                                var failed = 0
+                                val results = mutableMapOf<NotifierType, Boolean?>()
+                                channels.sortedBy { it.displayName }.forEach { channelType ->
+                                    val result =
+                                        alertSender.sendToChannel(
+                                            notifierType = channelType,
+                                            alert = testBatteryAlert(),
+                                        )
+                                    val success = result == DeveloperPortalChannelResult.SENT
+                                    results[channelType] = success
+                                    if (success) passed++ else failed++
+                                }
+                                channelTestResults = channelTestResults + results
+                                simulationResult = "Channel tests: $passed passed, $failed failed"
+                                emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.e(e, "Failed to test all channels")
+                                simulationResult = "✗ Error testing channels: ${e.message}"
+                            } finally {
+                                isTestingAllChannels = false
+                            }
+                        }
+                    }
+
+                    DeveloperPortalScreen.Event.ResetEmailQuota -> {
+                        scope.launch {
+                            try {
+                                emailQuotaManager.resetQuota()
+                                emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
+                                simulationResult = "✓ Email quota reset"
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.e(e, "Failed to reset email quota")
+                                simulationResult = "✗ Failed to reset email quota: ${e.message}"
+                            }
+                        }
+                    }
+
+                    DeveloperPortalScreen.Event.ClearSimulationResult -> {
+                        simulationResult = null
+                    }
+
+                    DeveloperPortalScreen.Event.NavigateToAlertLogs -> {
+                        navigator.goTo(AlertCheckLogViewerScreen)
                     }
 
                     DeveloperPortalScreen.Event.ShowClearLogsDialog -> {
@@ -441,15 +557,10 @@ class DeveloperPortalPresenter
                     DeveloperPortalScreen.Event.ConfirmClearLogs -> {
                         scope.launch {
                             try {
-                                Timber.d("Clearing all alert check logs")
-                                // Get all alerts and delete their logs
-                                val alerts = repository.getAllRemoteAlert()
-                                alerts.forEach { alert ->
-                                    // Note: Using internal DAO method - ideally add to repository
-                                    Timber.d("Clearing logs for alert ${alert.alertId}")
-                                }
+                                repository.clearAlertCheckLogs()
                                 simulationResult = "✓ All logs cleared successfully"
-                                analytics.logScreenView(DeveloperPortalScreen::class)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Timber.e(e, "Failed to clear logs")
                                 simulationResult = "✗ Failed to clear logs: ${e.message}"
@@ -461,9 +572,6 @@ class DeveloperPortalPresenter
 
                     DeveloperPortalScreen.Event.ShowBatteryOptSheet -> {
                         showBatteryOptSheet = true
-                        scope.launch {
-                            analytics.logScreenView(DeveloperPortalScreen::class)
-                        }
                     }
 
                     DeveloperPortalScreen.Event.DismissBatteryOptSheet -> {
@@ -473,10 +581,10 @@ class DeveloperPortalPresenter
                     DeveloperPortalScreen.Event.ResetBatteryOptPreference -> {
                         scope.launch {
                             try {
-                                Timber.d("Resetting battery optimization reminder preference")
                                 appPreferencesDataStore.setHideBatteryOptReminder(false)
                                 simulationResult = "✓ Battery optimization reminder preference reset"
-                                analytics.logScreenView(DeveloperPortalScreen::class)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Timber.e(e, "Failed to reset preference")
                                 simulationResult = "✗ Failed to reset: ${e.message}"
@@ -485,33 +593,25 @@ class DeveloperPortalPresenter
                     }
 
                     DeveloperPortalScreen.Event.OpenBatterySettings -> {
-                        scope.launch {
-                            try {
-                                Timber.d("Opening battery optimization settings")
-                                val intent =
-                                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                context.startActivity(intent)
-                                analytics.logScreenView(DeveloperPortalScreen::class)
-                                // Refresh status after opening settings
-                                kotlinx.coroutines.delay(500) // Small delay
-                                isBatteryOptimizationEnabled =
-                                    BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to open battery settings")
-                                simulationResult = "✗ Failed to open settings: ${e.message}"
-                            }
+                        try {
+                            val intent =
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.fromParts("package", context.packageName, null)
+                                }
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            Timber.e(e, "Failed to open battery settings")
+                            simulationResult = "✗ Failed to open settings: ${e.message}"
                         }
                     }
 
                     DeveloperPortalScreen.Event.TriggerOneTimeWork -> {
                         scope.launch {
                             try {
-                                Timber.d("Triggering one-time WorkManager request")
                                 sendOneTimeWorkRequest(context)
                                 simulationResult = "✓ One-time work request triggered"
-                                analytics.logScreenView(DeveloperPortalScreen::class)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Timber.e(e, "Failed to trigger work request")
                                 simulationResult = "✗ Failed: ${e.message}"
@@ -529,6 +629,31 @@ class DeveloperPortalPresenter
         }
     }
 
+private fun testBatteryAlert(): RemoteAlert.BatteryAlert =
+    RemoteAlert.BatteryAlert(
+        alertId = -1L,
+        batteryPercentage = 20,
+        currentBatteryLevel = 15,
+    )
+
+private fun bulkResultMessage(
+    label: String,
+    result: DeveloperPortalBulkSendResult,
+): String =
+    when {
+        result.sent > 0 -> {
+            "✓ $label sent! ${result.sent} succeeded, ${result.failed} failed, ${result.skipped} skipped"
+        }
+
+        result.failed > 0 -> {
+            "✗ No notifications sent. ${result.failed} failed, ${result.skipped} skipped"
+        }
+
+        else -> {
+            "✗ No notifications sent. Configure at least one channel first."
+        }
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @CircuitInject(DeveloperPortalScreen::class, AppScope::class)
 @Composable
@@ -538,11 +663,14 @@ fun DeveloperPortalUi(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
-    // Show snackbar when simulation result changes
+    // Show snackbar when simulation result changes; clear it afterwards so the same message can
+    // be shown again on a later attempt.
     LaunchedEffect(state.simulationResult) {
         state.simulationResult?.let { result ->
             snackbarHostState.showSnackbar(result)
+            state.eventSink(DeveloperPortalScreen.Event.ClearSimulationResult)
         }
     }
 
@@ -622,6 +750,27 @@ fun DeveloperPortalUi(
                         text = "Version: ${state.buildVersion}",
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    Text(
+                        text = "Device: ${state.deviceInfo}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(
+                                ClipData.newPlainText(
+                                    "Remote Notify diagnostics",
+                                    state.toDiagnosticsText(),
+                                ),
+                            )
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Diagnostics copied to clipboard")
+                            }
+                        },
+                    ) {
+                        Text("Copy Diagnostics")
+                    }
                 }
             }
 
@@ -769,6 +918,42 @@ private fun WorkManagerTestingCard(
                 )
             }
 
+            state.lastRunTimeMs?.let { lastRun ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Last check log:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formatTimeElapsed(lastRun),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            state.nextRunTimeMs?.let { nextRun ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Next run:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = formatTimeElapsed(nextRun),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Testing Controls
@@ -834,10 +1019,10 @@ private fun BatteryOptimizationTestingCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = if (state.isBatteryOptimizationEnabled) "Disabled ✓" else "Enabled",
+                    text = if (state.isIgnoringBatteryOptimizations) "Unrestricted ✓" else "Restricted",
                     style = MaterialTheme.typography.bodyMedium,
                     color =
-                        if (state.isBatteryOptimizationEnabled) {
+                        if (state.isIgnoringBatteryOptimizations) {
                             MaterialTheme.colorScheme.secondary
                         } else {
                             MaterialTheme.colorScheme.error
@@ -845,7 +1030,7 @@ private fun BatteryOptimizationTestingCard(
                 )
             }
 
-            if (!state.isBatteryOptimizationEnabled) {
+            if (!state.isIgnoringBatteryOptimizations) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "⚠️ For reliable background monitoring, disable battery optimization",
@@ -893,13 +1078,13 @@ private fun BatteryOptimizationTestingCard(
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ),
             ) {
-                Text("⚙️ Open Battery Settings")
+                Text("⚙️ Open App Battery Settings")
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "ℹ️ Status updates automatically after changing settings",
+                text = "ℹ️ Status refreshes when you return from system settings",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -927,16 +1112,26 @@ private fun NotificationChannelTestingCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // List all notification channels
-            val allChannels =
-                listOf(
-                    NotifierType.EMAIL to "📧",
-                    NotifierType.TELEGRAM to "📱",
-                    NotifierType.TWILIO to "📞",
-                    NotifierType.WEBHOOK_SLACK_WORKFLOW to "💬",
-                    NotifierType.WEBHOOK_DISCORD to "🎮",
-                    NotifierType.WEBHOOK_REST_API to "🔗",
-                )
+            // Derive from the enum so new channels automatically show up
+            val allChannels = NotifierType.entries.map { it to it.icon() }
+
+            Button(
+                onClick = { state.eventSink(DeveloperPortalScreen.Event.TestAllChannels) },
+                enabled =
+                    state.configuredChannels.isNotEmpty() &&
+                        !state.isTestingAllChannels &&
+                        !state.isSimulating &&
+                        state.testingChannel == null,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.isTestingAllChannels) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                } else {
+                    Text("Test All Configured Channels")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             allChannels.forEach { (channelType, icon) ->
                 val isConfigured = state.configuredChannels.contains(channelType)
@@ -985,7 +1180,11 @@ private fun NotificationChannelTestingCard(
                                 DeveloperPortalScreen.Event.TestNotificationChannel(channelType),
                             )
                         },
-                        enabled = isConfigured && !isTesting && !state.isSimulating,
+                        enabled =
+                            isConfigured &&
+                                state.testingChannel == null &&
+                                !state.isSimulating &&
+                                !state.isTestingAllChannels,
                         modifier = Modifier.padding(start = 8.dp),
                     ) {
                         if (isTesting) {
@@ -1009,9 +1208,41 @@ private fun NotificationChannelTestingCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Email quota remaining today:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = state.emailQuotaRemaining?.toString() ?: "—",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            TextButton(
+                onClick = { state.eventSink(DeveloperPortalScreen.Event.ResetEmailQuota) },
+                enabled = state.configuredChannels.contains(NotifierType.EMAIL),
+            ) {
+                Text("Reset Email Quota")
+            }
         }
     }
 }
+
+private fun NotifierType.icon(): String =
+    when (this) {
+        NotifierType.EMAIL -> "📧"
+        NotifierType.TELEGRAM -> "📱"
+        NotifierType.TWILIO -> "📞"
+        NotifierType.WEBHOOK_SLACK_WORKFLOW -> "💬"
+        NotifierType.WEBHOOK_DISCORD -> "🎮"
+        NotifierType.WEBHOOK_REST_API -> "🔗"
+    }
 
 @Composable
 private fun AlertLogManagementCard(
@@ -1102,6 +1333,29 @@ private fun AlertLogManagementCard(
                 )
             }
 
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Failed Deliveries:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "${state.failedDeliveries}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color =
+                        if (state.failedDeliveries > 0) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                )
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // Action Buttons
@@ -1110,7 +1364,7 @@ private fun AlertLogManagementCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
-                    onClick = { state.eventSink(DeveloperPortalScreen.Event.NavigateToAlertsList) },
+                    onClick = { state.eventSink(DeveloperPortalScreen.Event.NavigateToAlertLogs) },
                     modifier = Modifier.weight(1f),
                 ) {
                     Text("View All Logs")
@@ -1197,13 +1451,33 @@ private fun DeviceSimulationCard(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSimulating,
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
             ) {
                 if (state.isSimulating) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp))
                 } else {
                     Text("Simulate Battery Alert")
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    state.eventSink(
+                        DeveloperPortalScreen.Event.SimulatePeriodicBatteryReport(batterySliderValue.toInt()),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
+            ) {
+                Text("Send Battery Status Report")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -1220,7 +1494,7 @@ private fun DeviceSimulationCard(
             Slider(
                 value = storageSliderValue,
                 onValueChange = { storageSliderValue = it },
-                valueRange = 1f..state.maxStorageGb.toFloat(),
+                valueRange = 1f..maxOf(state.totalStorageGb, 1L).toFloat(),
                 enabled = !state.isSimulating,
             )
             Row(
@@ -1228,7 +1502,7 @@ private fun DeviceSimulationCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("1 GB", style = MaterialTheme.typography.bodySmall)
-                Text("${state.maxStorageGb} GB", style = MaterialTheme.typography.bodySmall)
+                Text("${state.totalStorageGb} GB", style = MaterialTheme.typography.bodySmall)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1240,13 +1514,33 @@ private fun DeviceSimulationCard(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSimulating,
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
             ) {
                 if (state.isSimulating) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp))
                 } else {
                     Text("Simulate Storage Alert")
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    state.eventSink(
+                        DeveloperPortalScreen.Event.SimulatePeriodicStorageReport(storageSliderValue.toInt()),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
+            ) {
+                Text("Send Storage Status Report")
             }
 
             if (state.isSimulating) {
@@ -1269,11 +1563,13 @@ private fun DeveloperPortalScreenPreview() {
         DeveloperPortalScreen.State(
             currentBatteryLevel = 75,
             currentStorageGb = 45,
-            maxStorageGb = 96,
-            buildVersion = "v1.17.0 (abc1234)",
+            totalStorageGb = 128,
+            buildVersion = "v1.26.0 (abc1234)",
+            deviceInfo = "Google Pixel 7 · Android 17",
             isSimulating = false,
             simulationResult = null,
             testingChannel = null,
+            isTestingAllChannels = false,
             channelTestResults =
                 mapOf(
                     NotifierType.EMAIL to true,
@@ -1288,11 +1584,15 @@ private fun DeveloperPortalScreenPreview() {
             configuredAlertsCount = 3,
             totalChecks = 45,
             triggeredAlerts = 8,
+            failedDeliveries = 2,
             showClearLogsDialog = false,
-            isBatteryOptimizationEnabled = true,
+            isIgnoringBatteryOptimizations = true,
             showBatteryOptSheet = false,
             oneTimeWorkState = "✅ Succeeded",
             periodicWorkState = "⏳ Scheduled",
+            lastRunTimeMs = System.currentTimeMillis() - 60_000,
+            nextRunTimeMs = System.currentTimeMillis() + 3_600_000,
+            emailQuotaRemaining = 1,
             eventSink = {},
         )
     ComposeAppTheme {

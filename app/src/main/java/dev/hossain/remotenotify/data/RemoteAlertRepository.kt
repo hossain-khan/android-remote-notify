@@ -52,6 +52,15 @@ interface RemoteAlertRepository {
         notifierType: NotifierType?,
     )
 
+    /** Deletes every alert check log. Intended for developer/diagnostic tooling. */
+    suspend fun clearAlertCheckLogs()
+
+    fun getCheckLogCount(): Flow<Int>
+
+    fun getTriggeredCheckLogCount(): Flow<Int>
+
+    fun getFailedCheckLogCount(): Flow<Int>
+
     fun getLatestCheckForAlert(alertId: Long): Flow<AlertCheckLog?>
 
     /**
@@ -127,6 +136,17 @@ class RemoteAlertRepositoryImpl
                 ),
             )
         }
+
+        override suspend fun clearAlertCheckLogs() {
+            Timber.i("Clearing all alert check logs")
+            alertCheckLogDao.deleteAllCheckLogs()
+        }
+
+        override fun getCheckLogCount(): Flow<Int> = alertCheckLogDao.getCheckLogCount()
+
+        override fun getTriggeredCheckLogCount(): Flow<Int> = alertCheckLogDao.getTriggeredCheckLogCount()
+
+        override fun getFailedCheckLogCount(): Flow<Int> = alertCheckLogDao.getFailedCheckLogCount()
 
         override fun getLatestCheckForAlert(alertId: Long): Flow<AlertCheckLog?> =
             alertCheckLogDao
