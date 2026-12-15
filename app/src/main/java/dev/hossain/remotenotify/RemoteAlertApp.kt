@@ -69,7 +69,7 @@ class RemoteAlertApp :
         if (BuildConfig.DEBUG) {
             WorkManager
                 .getInstance(this)
-                .getWorkInfosByTagLiveData(DEVICE_VITALS_CHECKER_WORKER_ID)
+                .getWorkInfosForUniqueWorkLiveData(DEVICE_VITALS_CHECKER_WORKER_ID)
                 .observeForever { workInfos ->
                     Timber.d("Work status: ${workInfos?.map { it.state }}")
                 }
