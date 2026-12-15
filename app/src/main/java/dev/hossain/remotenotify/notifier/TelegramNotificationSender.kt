@@ -10,6 +10,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -46,12 +49,12 @@ class TelegramNotificationSender
             // https://core.telegram.org/bots/api#sendmessage
             val url = "https://api.telegram.org/bot$botToken/sendMessage"
             val json =
-                """
-                {
-                    "chat_id": "$chatId",
-                    "text": "$message"
-                }
-                """.trimIndent()
+                Json.encodeToString(
+                    TelegramSendMessagePayload(
+                        chatId = chatId,
+                        text = message,
+                    ),
+                )
 
             val body = json.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull())
             val request =
@@ -96,3 +99,11 @@ class TelegramNotificationSender
         override suspend fun validateConfig(alertMediumConfig: AlertMediumConfig): ConfigValidationResult =
             telegramConfigDataStore.validateConfig(alertMediumConfig)
     }
+
+@Serializable
+private data class TelegramSendMessagePayload(
+    @SerialName("chat_id")
+    val chatId: String,
+    @SerialName("text")
+    val text: String,
+)

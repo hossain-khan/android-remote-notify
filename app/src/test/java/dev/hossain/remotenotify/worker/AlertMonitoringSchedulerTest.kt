@@ -1,5 +1,6 @@
 package dev.hossain.remotenotify.worker
 
+import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -27,8 +28,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Use the base Application so RemoteAlertApp's startup reconciliation coroutine cannot race
+// with the WorkManager state asserted in these tests.
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class AlertMonitoringSchedulerTest {
     private lateinit var context: Context
     private val appPreferencesDataStore = mockk<AppPreferencesDataStore>()

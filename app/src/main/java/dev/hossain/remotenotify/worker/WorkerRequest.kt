@@ -8,8 +8,10 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
+import kotlinx.coroutines.flow.Flow
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
@@ -98,3 +100,14 @@ fun cancelPeriodicWorkRequest(context: Context) {
         .getInstance(context)
         .cancelUniqueWork(DEVICE_VITALS_CHECKER_WORKER_ID)
 }
+
+/**
+ * Returns the [WorkInfo] stream for the periodic health-check work.
+ *
+ * The periodic work is registered by unique work name ([DEVICE_VITALS_CHECKER_WORKER_ID]), not by
+ * a tag, so tag-based WorkManager queries return no results.
+ */
+fun periodicHealthCheckWorkInfosFlow(context: Context): Flow<List<WorkInfo>> =
+    WorkManager
+        .getInstance(context)
+        .getWorkInfosForUniqueWorkFlow(DEVICE_VITALS_CHECKER_WORKER_ID)

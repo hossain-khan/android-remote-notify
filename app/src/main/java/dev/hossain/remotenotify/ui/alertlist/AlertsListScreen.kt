@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.work.WorkManager
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -73,8 +72,8 @@ import dev.hossain.remotenotify.ui.about.AboutAppScreen
 import dev.hossain.remotenotify.ui.addalert.AddNewRemoteAlertScreen
 import dev.hossain.remotenotify.ui.alertchecklog.AlertCheckLogViewerScreen
 import dev.hossain.remotenotify.ui.alertmediumlist.NotificationMediumListScreen
-import dev.hossain.remotenotify.worker.DEVICE_VITALS_CHECKER_WORKER_ID
 import dev.hossain.remotenotify.worker.ObserveDeviceHealthWorker.Companion.WORK_DATA_KEY_LAST_RUN_TIMESTAMP_MS
+import dev.hossain.remotenotify.worker.periodicHealthCheckWorkInfosFlow
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -157,9 +156,7 @@ class AlertsListPresenter
             }
 
             val workerStatus by produceState<WorkerStatus?>(null) {
-                WorkManager
-                    .getInstance(context)
-                    .getWorkInfosByTagFlow(DEVICE_VITALS_CHECKER_WORKER_ID)
+                periodicHealthCheckWorkInfosFlow(context)
                     .collect { workInfos ->
                         val workInfo = workInfos.firstOrNull()
                         value =
