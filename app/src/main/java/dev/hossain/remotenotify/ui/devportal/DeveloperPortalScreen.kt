@@ -212,7 +212,8 @@ class DeveloperPortalPresenter
             // Get current device status
             val currentBatteryLevel = batteryMonitor.getBatteryLevel()
             val currentStorageGb = storageMonitor.getAvailableStorageInGB()
-            val totalStorageGb = remember { maxOf(storageMonitor.getTotalStorageInGB(), 10L) }
+            // Keep the measured total (do not inflate small volumes for the slider's convenience).
+            val totalStorageGb = remember { storageMonitor.getTotalStorageInGB() }
             val deviceInfo =
                 remember {
                     "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · " +
@@ -241,6 +242,8 @@ class DeveloperPortalPresenter
                                 WorkInfo.State.CANCELLED -> "🛑 Cancelled"
                             }
                         } ?: "Not scheduled"
+                        // Worker runs can consume email quota; keep the card in sync.
+                        emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
                     }
             }
 
@@ -265,6 +268,8 @@ class DeveloperPortalPresenter
                             workInfo?.nextScheduleTimeMillis?.takeIf {
                                 it > 0L && it != Long.MAX_VALUE
                             }
+                        // Periodic runs can also consume email quota.
+                        emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
                     }
             }
 
@@ -295,7 +300,10 @@ class DeveloperPortalPresenter
 
             // Durable "last run" proxy: the latest alert check log survives worker completion.
             LaunchedEffect(Unit) {
-                repository.getLatestCheckLog().collect { lastRunTimeMs = it?.checkedOn }
+                repository.getLatestCheckLog().collect {
+                    lastRunTimeMs = it?.checkedOn
+                    emailQuotaRemaining = emailQuotaManager.getRemainingQuota()
+                }
             }
 
             // Get configured alerts count
@@ -429,7 +437,7 @@ class DeveloperPortalPresenter
 
                     is DeveloperPortalScreen.Event.TestNotificationChannel -> {
                         scope.launch {
-                            if (isSimulating || isTestingAllChannels) {
+                            if (isSimulating || isTestingAllChannels || testingChannel != null) {
                                 simulationResult = "✗ Wait for the current test to finish."
                                 return@launch
                             }
@@ -1174,7 +1182,7 @@ private fun NotificationChannelTestingCard(
                         },
                         enabled =
                             isConfigured &&
-                                !isTesting &&
+                                state.testingChannel == null &&
                                 !state.isSimulating &&
                                 !state.isTestingAllChannels,
                         modifier = Modifier.padding(start = 8.dp),
@@ -1486,7 +1494,7 @@ private fun DeviceSimulationCard(
             Slider(
                 value = storageSliderValue,
                 onValueChange = { storageSliderValue = it },
-                valueRange = 1f..state.totalStorageGb.toFloat(),
+                valueRange = 1f..maxOf(state.totalStorageGb, 1L).toFloat(),
                 enabled = !state.isSimulating,
             )
             Row(
