@@ -5,12 +5,14 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,6 +31,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -41,11 +44,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -364,17 +369,17 @@ fun AddNewRemoteAlertUi(
             modifier =
                 Modifier
                     .padding(innerPadding)
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .verticalScroll(rememberScrollState())
                     .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Alert Type Selection
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Column(
@@ -383,14 +388,15 @@ fun AddNewRemoteAlertUi(
                 ) {
                     Text(
                         "Alert Type",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     AlertTypeSelector(
                         selectedType = state.selectedAlertType,
                         onTypeSelected = { type ->
                             state.eventSink(AddNewRemoteAlertScreen.Event.UpdateAlertType(type))
                         },
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                         enabled = !state.isEditMode, // Disable alert type change in edit mode
                     )
                 }
@@ -401,7 +407,7 @@ fun AddNewRemoteAlertUi(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     ),
             ) {
                 Column(
@@ -410,14 +416,24 @@ fun AddNewRemoteAlertUi(
                 ) {
                     Text(
                         "Check Mode",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     AlertModeSelector(
                         selectedMode = state.selectedAlertMode,
                         onModeSelected = { mode ->
                             state.eventSink(AddNewRemoteAlertScreen.Event.UpdateAlertMode(mode))
                         },
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Text(
+                        text =
+                            when (state.selectedAlertMode) {
+                                AlertMode.THRESHOLD -> "Notifies when the level drops below your threshold"
+                                AlertMode.PERIODIC -> "Sends current status on every scheduled check"
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -467,29 +483,52 @@ fun AddNewRemoteAlertUi(
                     modifier = Modifier.fillMaxWidth(),
                     colors =
                         CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         ),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            when (state.selectedAlertType) {
-                                AlertType.BATTERY -> "Battery Level Threshold"
-                                AlertType.STORAGE -> "Storage Space Threshold"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text =
+                                    when (state.selectedAlertType) {
+                                        AlertType.BATTERY -> "Battery Level Threshold"
+                                        AlertType.STORAGE -> "Storage Space Threshold"
+                                    },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text =
+                                        when (state.selectedAlertType) {
+                                            AlertType.BATTERY -> "${state.threshold}%"
+                                            AlertType.STORAGE -> "${state.threshold} GB"
+                                        },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
 
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 when (state.selectedAlertType) {
                                     AlertType.BATTERY -> "Alert when battery falls below ${state.threshold}%"
-                                    AlertType.STORAGE -> "Alert when available storage is below ${state.threshold}GB"
+                                    AlertType.STORAGE -> "Alert when available storage is below ${state.threshold} GB"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Slider(
                                 value = state.threshold.toFloat(),
@@ -509,6 +548,29 @@ fun AddNewRemoteAlertUi(
                                         AlertType.STORAGE -> (state.storageSliderMax - 1) // From 1 to max, so max-1 steps
                                     },
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text =
+                                        when (state.selectedAlertType) {
+                                            AlertType.BATTERY -> "5%"
+                                            AlertType.STORAGE -> "1 GB"
+                                        },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text =
+                                        when (state.selectedAlertType) {
+                                            AlertType.BATTERY -> "50%"
+                                            AlertType.STORAGE -> "${state.storageSliderMax} GB"
+                                        },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -519,29 +581,32 @@ fun AddNewRemoteAlertUi(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
             ) {
                 ListItem(
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = {
                         Text(
-                            when (state.selectedAlertType) {
-                                AlertType.BATTERY -> {
-                                    if (state.selectedAlertMode == AlertMode.PERIODIC) {
-                                        "Battery Status"
-                                    } else {
-                                        "Battery Alert"
+                            text =
+                                when (state.selectedAlertType) {
+                                    AlertType.BATTERY -> {
+                                        if (state.selectedAlertMode == AlertMode.PERIODIC) {
+                                            "Battery Status"
+                                        } else {
+                                            "Battery Alert"
+                                        }
                                     }
-                                }
 
-                                AlertType.STORAGE -> {
-                                    if (state.selectedAlertMode == AlertMode.PERIODIC) {
-                                        "Storage Status"
-                                    } else {
-                                        "Storage Alert"
+                                    AlertType.STORAGE -> {
+                                        if (state.selectedAlertMode == AlertMode.PERIODIC) {
+                                            "Storage Status"
+                                        } else {
+                                            "Storage Alert"
+                                        }
                                     }
-                                }
-                            },
+                                },
+                            fontWeight = FontWeight.SemiBold,
                         )
                     },
                     supportingContent = {
@@ -624,13 +689,12 @@ fun AddNewRemoteAlertUi(
 
             // Only show card if both conditions are met
             if (!state.isBatteryOptimized && !state.hideBatteryOptReminder) {
-                Spacer(modifier = Modifier.height(24.dp))
                 BatteryOptimizationCard(
                     onOptimizeClick = {
                         state.eventSink(AddNewRemoteAlertScreen.Event.ShowBatteryOptimizationSheet)
                     },
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
 
