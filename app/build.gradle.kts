@@ -19,6 +19,46 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Release signing must never silently fall back to the debug keystore. A real release keystore is
+// configured via environment variables; local/CI snapshot builds can explicitly opt in to debug signing.
+val envReleaseKeystoreFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+val allowDebugReleaseSigning =
+    System.getenv("ALLOW_DEBUG_RELEASE_SIGNING")?.equals("true", ignoreCase = true) == true ||
+        providers.gradleProperty("allowDebugReleaseSigning").orNull?.toBoolean() == true
+
+val releaseSigningError: String? =
+    when {
+        envReleaseKeystoreFile != null -> {
+            val missingCredentials =
+                listOf("KEYSTORE_PASSWORD", "KEY_ALIAS").filter { name ->
+                    System.getenv(name).isNullOrBlank()
+                }
+            val keystoreFile = rootProject.file(envReleaseKeystoreFile)
+            when {
+                missingCredentials.isNotEmpty() ->
+                    "Release signing is misconfigured: ${missingCredentials.joinToString()} must be set " +
+                        "when KEYSTORE_FILE is set."
+
+                !keystoreFile.exists() ->
+                    "Release keystore file not found: ${keystoreFile.absolutePath}"
+
+                else -> null
+            }
+        }
+
+        allowDebugReleaseSigning -> null
+
+        else ->
+            """
+            Release signing is not configured. Set KEYSTORE_FILE, KEYSTORE_PASSWORD and KEY_ALIAS
+            (and optionally KEY_PASSWORD) to sign a release build with a real keystore.
+
+            To build a non-distributable snapshot signed with the debug keystore, explicitly opt in:
+              ALLOW_DEBUG_RELEASE_SIGNING=true ./gradlew assembleRelease
+            or pass -PallowDebugReleaseSigning=true.
+            """.trimIndent()
+    }
+
 android {
     namespace = "dev.hossain.remotenotify"
     compileSdk = 37
@@ -60,19 +100,28 @@ android {
             keyPassword = "android"
         }
         create("release") {
-            // For CI/CD: Use keystore from environment variables (GitHub Actions)
-            // For local builds: Fall back to debug keystore
-            val keystoreFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
-                ?: file("../keystore/debug.keystore")
-            val keystorePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
-            val keyAliasValue = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "androiddebugkey"
-            // Use KEY_PASSWORD if set, otherwise fall back to KEYSTORE_PASSWORD
-            val keyPasswordValue = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: keystorePassword
-
-            storeFile = keystoreFile
-            storePassword = keystorePassword
-            keyAlias = keyAliasValue
-            keyPassword = keyPasswordValue
+            if (releaseSigningError == null) {
+                if (envReleaseKeystoreFile != null) {
+                    // Real release signing via environment variables (local release or CI).
+                    val keystorePassword = checkNotNull(System.getenv("KEYSTORE_PASSWORD"))
+                    val keyAliasValue = checkNotNull(System.getenv("KEY_ALIAS"))
+                    storeFile = rootProject.file(envReleaseKeystoreFile)
+                    storePassword = keystorePassword
+                    keyAlias = keyAliasValue
+                    // Use KEY_PASSWORD if set, otherwise fall back to KEYSTORE_PASSWORD
+                    keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: keystorePassword
+                } else {
+                    // Explicit opt-in for non-distributable local/CI snapshot builds only.
+                    logger.warn(
+                        "WARNING: Release build is signed with the DEBUG keystore because debug release " +
+                            "signing was explicitly enabled. Do not distribute this artifact.",
+                    )
+                    storeFile = file("../keystore/debug.keystore")
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                }
+            }
         }
     }
 
@@ -131,6 +180,18 @@ kotlin {
     // See https://kotlinlang.org/docs/gradle-compiler-options.html
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+// Fail only when a release build actually needs the signing config, so debug builds, tests, and
+// lint continue to work without any release signing environment variables.
+releaseSigningError?.let { errorMessage ->
+    tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+        val failureMessage = errorMessage
+        outputs.upToDateWhen { false }
+        doFirst {
+            throw GradleException(failureMessage)
+        }
     }
 }
 

@@ -34,6 +34,9 @@ jobs:
         run: ./gradlew lint
 
       - name: Build with Gradle
+        env:
+          # Post-merge check builds a non-distributable release snapshot without the Play keystore
+          ALLOW_DEBUG_RELEASE_SIGNING: 'true'
         run: ./gradlew build
 
       - name: Archive Problems Report

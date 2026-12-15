@@ -11,6 +11,8 @@ on:
 
 env:
   EMAIL_API_KEY: 'FAKE_KEY_TO_PASS_CI'
+  # PR size analysis builds release APKs without the Play signing keystore
+  ALLOW_DEBUG_RELEASE_SIGNING: 'true'
 
 jobs:
   diffuse:

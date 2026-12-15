@@ -516,16 +516,21 @@ class NetworkRepository @Inject constructor(
 **Why:** GitHub Actions builds and local builds use different keystores, which causes signing key mismatch errors when uploading to Google Play Console. See [Issue #438](https://github.com/hossain-khan/android-remote-notify/issues/438) for details.
 
 **Correct Process:**
-- Build release bundle locally on your machine with correct `local.properties` keystore path
-- Verify `local.properties` contains the correct keystore location and password
+- Build release bundle locally on your machine with the production keystore configured via environment variables:
+  - `KEYSTORE_FILE` — path to the keystore file
+  - `KEYSTORE_PASSWORD` — keystore password
+  - `KEY_ALIAS` — key alias
+  - `KEY_PASSWORD` (optional) — key password if different from the keystore password
+- Release builds fail fast if release signing is not configured; they never silently fall back to the debug keystore
+- For non-distributable local/CI snapshot builds only, explicitly opt in with `ALLOW_DEBUG_RELEASE_SIGNING=true` (or `-PallowDebugReleaseSigning=true`)
 - Upload the generated `app/release/app-release.aab` directly from your local machine
 - This ensures the bundle is signed with the certificate registered in Google Play
 
 **Troubleshooting Signing Errors:**
 If you encounter "Your App Bundle is signed with the wrong key" error:
 1. Verify the SHA1 fingerprint in Google Play Console
-2. Check that `local.properties` points to the correct keystore file
-3. Ensure the keystore password is correct
+2. Check that `KEYSTORE_FILE` points to the correct keystore file
+3. Ensure `KEYSTORE_PASSWORD` and `KEY_ALIAS` are correct
 4. Rebuild locally: `./gradlew clean bundleRelease`
 5. Re-upload the newly generated AAB
 
@@ -539,7 +544,7 @@ If you encounter "Your App Bundle is signed with the wrong key" error:
 - [ ] Create release branch (e.g., `release/v1.17`)
 - [ ] Update version code and name in `app/build.gradle.kts`
 - [ ] Update `release-notes.md` with new release section
-- [ ] Check `local.properties` for correct keystore path and password
+- [ ] Verify release signing environment variables (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, optional `KEY_PASSWORD`)
 - [ ] Build release **locally**: `./gradlew clean assembleRelease bundleRelease`
 - [ ] Test release build locally
 - [ ] Run full test suite: `./gradlew test`
