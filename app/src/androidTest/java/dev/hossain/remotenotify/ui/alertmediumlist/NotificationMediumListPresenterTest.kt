@@ -5,8 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.slack.circuit.backstack.rememberSaveableBackStack
+import com.slack.circuit.foundation.Circuit
+import com.slack.circuit.foundation.CircuitCompositionLocals
+import com.slack.circuit.foundation.NavigableCircuitContent
 import com.slack.circuit.foundation.rememberCircuitNavigator
+import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
+import com.slack.circuit.runtime.presenter.Presenter
 import dev.hossain.remotenotify.analytics.Analytics
 import dev.hossain.remotenotify.data.AppPreferencesDataStore
 import dev.hossain.remotenotify.model.AlertMediumConfig
@@ -68,7 +73,7 @@ class NotificationMediumListPresenterTest {
 
     @Test
     fun returningConfiguredResultRefreshesNotifierListAndSchedulesMonitoring() {
-        val (getState, getNavigator) = renderPresenter()
+        val (getState, getConfigNavigator) = renderPresenterInNavigableContent()
 
         val initialInfo = getState().notifiers.single()
         assertFalse(initialInfo.isConfigured)
@@ -81,7 +86,7 @@ class NotificationMediumListPresenterTest {
 
         isConfigured = true
         composeRule.runOnIdle {
-            getNavigator().pop(
+            getConfigNavigator().pop(
                 result = ConfigureNotificationMediumScreen.ConfigurationResult.Configured(NotifierType.TELEGRAM),
             )
         }
@@ -95,7 +100,7 @@ class NotificationMediumListPresenterTest {
 
     @Test
     fun returningNotConfiguredResultRefreshesNotifierListAndSchedulesMonitoring() {
-        val (getState, getNavigator) = renderPresenter()
+        val (getState, getConfigNavigator) = renderPresenterInNavigableContent()
 
         assertFalse(getState().notifiers.single().isConfigured)
 
@@ -107,7 +112,7 @@ class NotificationMediumListPresenterTest {
         // Simulate test-config saving valid credentials before returning NotConfigured
         isConfigured = true
         composeRule.runOnIdle {
-            getNavigator().pop(
+            getConfigNavigator().pop(
                 result = ConfigureNotificationMediumScreen.ConfigurationResult.NotConfigured,
             )
         }
@@ -119,24 +124,44 @@ class NotificationMediumListPresenterTest {
         coVerify(exactly = 1) { alertMonitoringScheduler.ensureScheduled() }
     }
 
-    private fun renderPresenter(): Pair<() -> NotificationMediumListScreen.State, () -> Navigator> {
+    private fun renderPresenterInNavigableContent(): Pair<() -> NotificationMediumListScreen.State, () -> Navigator> {
         var latestState by mutableStateOf<NotificationMediumListScreen.State?>(null)
-        var latestNavigator: Navigator? = null
+        var latestConfigNavigator by mutableStateOf<Navigator?>(null)
+        val circuit =
+            Circuit
+                .Builder()
+                .addPresenter<NotificationMediumListScreen, NotificationMediumListScreen.State> { _, nav, _ ->
+                    NotificationMediumListPresenter(
+                        navigator = nav,
+                        appPreferencesDataStore = appPreferencesDataStore,
+                        notifiers = setOf(notifier),
+                        analytics = analytics,
+                        alertMonitoringScheduler = alertMonitoringScheduler,
+                    )
+                }.addUi<NotificationMediumListScreen, NotificationMediumListScreen.State> { state, _ ->
+                    latestState = state
+                }.addPresenter<ConfigureNotificationMediumScreen, CircuitUiState> { _, nav, _ ->
+                    object : Presenter<CircuitUiState> {
+                        @androidx.compose.runtime.Composable
+                        override fun present(): CircuitUiState {
+                            latestConfigNavigator = nav
+                            return object : CircuitUiState {}
+                        }
+                    }
+                }.addUi<ConfigureNotificationMediumScreen, CircuitUiState> { _, _ -> }
+                .build()
+
         composeRule.setContent {
             val backStack = rememberSaveableBackStack(root = NotificationMediumListScreen)
             val navigator = rememberCircuitNavigator(backStack = backStack)
-            latestNavigator = navigator
-            val presenter =
-                NotificationMediumListPresenter(
+            CircuitCompositionLocals(circuit) {
+                NavigableCircuitContent(
                     navigator = navigator,
-                    appPreferencesDataStore = appPreferencesDataStore,
-                    notifiers = setOf(notifier),
-                    analytics = analytics,
-                    alertMonitoringScheduler = alertMonitoringScheduler,
+                    backStack = backStack,
                 )
-            latestState = presenter.present()
+            }
         }
         composeRule.waitForIdle()
-        return Pair({ requireNotNull(latestState) }, { requireNotNull(latestNavigator) })
+        return Pair({ requireNotNull(latestState) }, { requireNotNull(latestConfigNavigator) })
     }
 }
