@@ -6,8 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -467,7 +465,9 @@ private fun NotifierConfigSuffixUi(
                                 jsonText
                             }
                         }
-                    Box(
+                    SyntaxHighlightedCode(
+                        code = formattedJson,
+                        language = "json",
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -477,13 +477,8 @@ private fun NotifierConfigSuffixUi(
                                     width = 1.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant,
                                     shape = RoundedCornerShape(8.dp),
-                                ).horizontalScroll(rememberScrollState()),
-                    ) {
-                        SyntaxHighlightedCode(
-                            code = formattedJson,
-                            language = "json",
-                        )
-                    }
+                                ),
+                    )
                 }
             }
         }
