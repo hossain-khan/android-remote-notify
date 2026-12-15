@@ -14,11 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,10 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -42,10 +47,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
@@ -252,6 +261,7 @@ fun AlertsListUi(
     modifier: Modifier = Modifier,
 ) {
     val sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var alertToDelete by remember { mutableStateOf<RemoteAlert?>(null) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -293,7 +303,7 @@ fun AlertsListUi(
         ) {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(8.dp),
+                contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 88.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "device_info_header") {
@@ -345,13 +355,43 @@ fun AlertsListUi(
                                 state.eventSink(AlertsListScreen.Event.EditRemoteAlert(remoteAlert))
                             },
                             onDelete = {
-                                state.eventSink(AlertsListScreen.Event.DeleteNotification(remoteAlert))
+                                alertToDelete = remoteAlert
                             },
                             modifier = Modifier.animateItem(),
                         )
                     }
                 }
             }
+        }
+        alertToDelete?.let { pendingDeleteAlert ->
+            val alertLabel =
+                when (pendingDeleteAlert) {
+                    is RemoteAlert.BatteryAlert -> "battery alert"
+                    is RemoteAlert.StorageAlert -> "storage alert"
+                }
+            AlertDialog(
+                onDismissRequest = { alertToDelete = null },
+                title = { Text("Delete Alert?") },
+                text = {
+                    Text("Are you sure you want to delete this $alertLabel configuration?")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            state.eventSink(AlertsListScreen.Event.DeleteNotification(pendingDeleteAlert))
+                            alertToDelete = null
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text("Delete")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { alertToDelete = null }) {
+                        Text("Cancel")
+                    }
+                },
+            )
         }
         if (state.showEducationSheet) {
             AppUsageEducationSheetUi(sheetState = sheetState) {
@@ -374,11 +414,11 @@ private fun DeviceCurrentStateUi(state: AlertsListScreen.State) {
                 },
         colors =
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(16.dp),
         ) {
             // Battery Status
             Column {
@@ -405,6 +445,7 @@ private fun DeviceCurrentStateUi(state: AlertsListScreen.State) {
                     Text(
                         text = "${state.batteryPercentage}%",
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color =
                             if (state.batteryPercentage > 20) {
                                 MaterialTheme.colorScheme.primary
@@ -413,10 +454,15 @@ private fun DeviceCurrentStateUi(state: AlertsListScreen.State) {
                             },
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { state.batteryPercentage / 100f },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                    strokeCap = StrokeCap.Round,
                     color =
                         if (state.batteryPercentage > 20) {
                             MaterialTheme.colorScheme.primary
@@ -446,15 +492,27 @@ private fun DeviceCurrentStateUi(state: AlertsListScreen.State) {
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
-                        text = "${state.availableStorage}/${state.totalStorage} GB",
+                        text = "${state.availableStorage} / ${state.totalStorage} GB free",
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(
-                    progress = { (state.availableStorage.toFloat() / state.totalStorage.toFloat()) },
-                    modifier = Modifier.fillMaxWidth(),
+                    progress = {
+                        if (state.totalStorage > 0) {
+                            (state.availableStorage.toFloat() / state.totalStorage.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                    strokeCap = StrokeCap.Round,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -469,120 +527,132 @@ fun NotificationItem(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ListItem(
-        shadowElevation = 2.dp,
-        leadingContent = {
-            Icon(
-                painter =
-                    when (remoteAlert) {
-                        is RemoteAlert.BatteryAlert -> {
-                            painterResource(id = R.drawable.battery_3_bar_24dp)
-                        }
-
-                        is RemoteAlert.StorageAlert -> {
-                            painterResource(id = R.drawable.hard_disk_24dp)
-                        }
-                    },
-                contentDescription =
-                    when (remoteAlert) {
-                        is RemoteAlert.BatteryAlert -> "Battery alert icon"
-                        is RemoteAlert.StorageAlert -> "Storage alert icon"
-                    },
-                modifier = Modifier.size(36.dp),
-            )
-        },
-        headlineContent = {
-            Text(
-                text =
-                    when (remoteAlert) {
-                        is RemoteAlert.BatteryAlert -> {
-                            if (remoteAlert.alertMode == AlertMode.PERIODIC) {
-                                "Battery Status"
-                            } else {
-                                "Battery Alert"
-                            }
-                        }
-
-                        is RemoteAlert.StorageAlert -> {
-                            if (remoteAlert.alertMode == AlertMode.PERIODIC) {
-                                "Storage Status"
-                            } else {
-                                "Storage Alert"
-                            }
-                        }
-                    },
-                style = MaterialTheme.typography.titleSmall,
-            )
-        },
-        supportingContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp),
-            ) {
-                when (remoteAlert) {
-                    is RemoteAlert.BatteryAlert -> {
-                        if (remoteAlert.alertMode == AlertMode.PERIODIC) {
-                            Text(
-                                text = "Sends current battery status every check interval",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                progress = { remoteAlert.batteryPercentage / 100f },
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .height(4.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${remoteAlert.batteryPercentage}%",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-
-                    is RemoteAlert.StorageAlert -> {
-                        Text(
-                            text =
-                                if (remoteAlert.alertMode == AlertMode.PERIODIC) {
-                                    "Sends current storage status every check interval"
-                                } else {
-                                    "Min Storage: ${remoteAlert.storageMinSpaceGb} GB"
-                                },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            }
-        },
-        trailingContent = {
-            IconButton(
-                onClick = onDelete,
-            ) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+    ) {
+        ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            leadingContent = {
                 Icon(
-                    imageVector = Icons.Default.Delete,
+                    painter =
+                        when (remoteAlert) {
+                            is RemoteAlert.BatteryAlert -> {
+                                painterResource(id = R.drawable.battery_3_bar_24dp)
+                            }
+
+                            is RemoteAlert.StorageAlert -> {
+                                painterResource(id = R.drawable.hard_disk_24dp)
+                            }
+                        },
                     contentDescription =
                         when (remoteAlert) {
-                            is RemoteAlert.BatteryAlert -> "Delete battery alert"
-                            is RemoteAlert.StorageAlert -> "Delete storage alert"
+                            is RemoteAlert.BatteryAlert -> "Battery alert icon"
+                            is RemoteAlert.StorageAlert -> "Storage alert icon"
                         },
-                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp),
                 )
-            }
-        },
-        modifier =
-            modifier
-                .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp),
-    )
+            },
+            headlineContent = {
+                Text(
+                    text =
+                        when (remoteAlert) {
+                            is RemoteAlert.BatteryAlert -> {
+                                if (remoteAlert.alertMode == AlertMode.PERIODIC) {
+                                    "Battery Status"
+                                } else {
+                                    "Battery Alert"
+                                }
+                            }
+
+                            is RemoteAlert.StorageAlert -> {
+                                if (remoteAlert.alertMode == AlertMode.PERIODIC) {
+                                    "Storage Status"
+                                } else {
+                                    "Storage Alert"
+                                }
+                            }
+                        },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            supportingContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    when (remoteAlert) {
+                        is RemoteAlert.BatteryAlert -> {
+                            if (remoteAlert.alertMode == AlertMode.PERIODIC) {
+                                Text(
+                                    text = "Sends current battery status every check interval",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            } else {
+                                LinearProgressIndicator(
+                                    progress = { remoteAlert.batteryPercentage / 100f },
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                    strokeCap = StrokeCap.Round,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Below ${remoteAlert.batteryPercentage}%",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+
+                        is RemoteAlert.StorageAlert -> {
+                            Text(
+                                text =
+                                    if (remoteAlert.alertMode == AlertMode.PERIODIC) {
+                                        "Sends current storage status every check interval"
+                                    } else {
+                                        "Alert when below ${remoteAlert.storageMinSpaceGb} GB free"
+                                    },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+            },
+            trailingContent = {
+                IconButton(
+                    onClick = onDelete,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription =
+                            when (remoteAlert) {
+                                is RemoteAlert.BatteryAlert -> "Delete battery alert"
+                                is RemoteAlert.StorageAlert -> "Delete storage alert"
+                            },
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            },
+            modifier = Modifier.clickable(onClick = onClick),
+        )
+    }
 }
 
 @Composable
 private fun SectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
     )
 }
 
