@@ -3,7 +3,6 @@ package dev.hossain.remotenotify.notifier
 import com.google.common.truth.Truth.assertThat
 import dev.hossain.remotenotify.data.AlertFormatter
 import dev.hossain.remotenotify.data.TelegramConfigDataStore
-import dev.hossain.remotenotify.model.DeviceAlert
 import dev.hossain.remotenotify.model.RemoteAlert
 import io.mockk.every
 import io.mockk.mockk
@@ -47,6 +46,19 @@ class TelegramNotificationSenderTest {
     @Test
     fun `sendNotification posts valid json with escaped extended text`() =
         runTest {
+            // Fixed message avoids comparing two time-dependent AlertFormatter outputs.
+            val fixedMessage =
+                "ℹ️ Status Report: Battery\n\n" +
+                    "📱 Device: Google Pixel 7\n" +
+                    "🕒 Reported on: Tuesday, Dec 15, 2026 at 05:00:00"
+            val mockFormatter = mockk<AlertFormatter>()
+            every { mockFormatter.format(any(), any()) } returns fixedMessage
+            val fixedSender =
+                TelegramNotificationSender(
+                    telegramConfigDataStore = telegramConfigDataStore,
+                    okHttpClient = okHttpClient,
+                    alertFormatter = mockFormatter,
+                )
             val alert = RemoteAlert.BatteryAlert(batteryPercentage = 20, currentBatteryLevel = 10)
             val requestSlot = slot<Request>()
             val call = mockk<Call>()
@@ -54,7 +66,7 @@ class TelegramNotificationSenderTest {
             every { okHttpClient.newCall(capture(requestSlot)) } returns call
             every { call.execute() } returns response(code = 200, message = "OK")
 
-            val result = sender.sendNotification(alert)
+            val result = fixedSender.sendNotification(alert)
 
             assertThat(result).isTrue()
             val request = requestSlot.captured
@@ -65,10 +77,10 @@ class TelegramNotificationSenderTest {
             val payload = request.bodyText()
             // Extended text contains literal newlines and emoji; they must be JSON-escaped.
             assertThat(payload).contains("\\n")
+            assertThat(payload).doesNotContain("\n")
             val json = Json.parseToJsonElement(payload).jsonObject
             assertThat(json["chat_id"]?.jsonPrimitive?.content).isEqualTo(TEST_CHAT_ID)
-            assertThat(json["text"]?.jsonPrimitive?.content)
-                .isEqualTo(alertFormatter.format(alert, DeviceAlert.FormatType.EXTENDED_TEXT))
+            assertThat(json["text"]?.jsonPrimitive?.content).isEqualTo(fixedMessage)
         }
 
     @Test
