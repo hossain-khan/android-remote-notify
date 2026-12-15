@@ -3,7 +3,9 @@ package dev.hossain.remotenotify.notifier
 import com.google.common.truth.Truth.assertThat
 import dev.hossain.remotenotify.data.AlertFormatter
 import dev.hossain.remotenotify.data.TelegramConfigDataStore
+import dev.hossain.remotenotify.model.DeviceAlert
 import dev.hossain.remotenotify.model.RemoteAlert
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -51,15 +53,15 @@ class TelegramNotificationSenderTest {
                 "ℹ️ Status Report: Battery\n\n" +
                     "📱 Device: Google Pixel 7\n" +
                     "🕒 Reported on: Tuesday, Dec 15, 2026 at 05:00:00"
+            val alert = RemoteAlert.BatteryAlert(batteryPercentage = 20, currentBatteryLevel = 10)
             val mockFormatter = mockk<AlertFormatter>()
-            every { mockFormatter.format(any(), any()) } returns fixedMessage
+            every { mockFormatter.format(alert, DeviceAlert.FormatType.EXTENDED_TEXT) } returns fixedMessage
             val fixedSender =
                 TelegramNotificationSender(
                     telegramConfigDataStore = telegramConfigDataStore,
                     okHttpClient = okHttpClient,
                     alertFormatter = mockFormatter,
                 )
-            val alert = RemoteAlert.BatteryAlert(batteryPercentage = 20, currentBatteryLevel = 10)
             val requestSlot = slot<Request>()
             val call = mockk<Call>()
 
@@ -69,6 +71,7 @@ class TelegramNotificationSenderTest {
             val result = fixedSender.sendNotification(alert)
 
             assertThat(result).isTrue()
+            coVerify(exactly = 1) { mockFormatter.format(alert, DeviceAlert.FormatType.EXTENDED_TEXT) }
             val request = requestSlot.captured
             assertThat(request.method).isEqualTo("POST")
             assertThat(request.url.toString()).isEqualTo("https://api.telegram.org/bot$TEST_BOT_TOKEN/sendMessage")
@@ -87,8 +90,9 @@ class TelegramNotificationSenderTest {
     fun `sendNotification round-trips quotes backslashes and newlines in message text`() =
         runTest {
             val trickyMessage = "Battery \"critical\" \\ line1\nline2 🪫 \t tab"
+            val alert = RemoteAlert.BatteryAlert(batteryPercentage = 20)
             val mockFormatter = mockk<AlertFormatter>()
-            every { mockFormatter.format(any(), any()) } returns trickyMessage
+            every { mockFormatter.format(alert, DeviceAlert.FormatType.EXTENDED_TEXT) } returns trickyMessage
             val trickySender =
                 TelegramNotificationSender(
                     telegramConfigDataStore = telegramConfigDataStore,
@@ -100,9 +104,10 @@ class TelegramNotificationSenderTest {
             every { okHttpClient.newCall(capture(requestSlot)) } returns call
             every { call.execute() } returns response(code = 200, message = "OK")
 
-            val result = trickySender.sendNotification(RemoteAlert.BatteryAlert(batteryPercentage = 20))
+            val result = trickySender.sendNotification(alert)
 
             assertThat(result).isTrue()
+            coVerify(exactly = 1) { mockFormatter.format(alert, DeviceAlert.FormatType.EXTENDED_TEXT) }
             val json = Json.parseToJsonElement(requestSlot.captured.bodyText()).jsonObject
             assertThat(json["text"]?.jsonPrimitive?.content).isEqualTo(trickyMessage)
         }
