@@ -2,6 +2,7 @@
 
 import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import dev.zacsweers.metro.gradle.DelicateMetroGradleApi
+import org.gradle.api.tasks.testing.Test
 import java.util.Properties
 
 plugins {
@@ -131,6 +132,15 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+// Robolectric resolves its android-all runtime jars at test time, outside Gradle's
+// dependency resolution. Point it at the same Maven Central mirror to avoid CI 429s.
+tasks.withType<Test>().configureEach {
+    systemProperty(
+        "robolectric.dependency.repo.url",
+        "https://maven-central.storage-download.googleapis.com/maven2",
+    )
 }
 
 // Kotlin Code Coverage - https://github.com/Kotlin/kotlinx-kover
