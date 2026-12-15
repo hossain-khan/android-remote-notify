@@ -21,17 +21,25 @@ plugins {
 
 // Release signing must never silently fall back to the debug keystore. A real release keystore is
 // configured via environment variables; local/CI snapshot builds can explicitly opt in to debug signing.
-val envReleaseKeystoreFile = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+// Read through providers so Gradle records these values as configuration-cache inputs and never reuses
+// a cached signing decision after the environment changes.
+val envReleaseKeystoreFile = providers.environmentVariable("KEYSTORE_FILE").orNull?.takeIf { it.isNotBlank() }
+val envKeystorePassword = providers.environmentVariable("KEYSTORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val envKeyAlias = providers.environmentVariable("KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+val envKeyPassword = providers.environmentVariable("KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val envAllowDebugSigning = providers.environmentVariable("ALLOW_DEBUG_RELEASE_SIGNING").orNull
+val gradleAllowDebugSigning = providers.gradleProperty("allowDebugReleaseSigning").orNull
 val allowDebugReleaseSigning =
-    System.getenv("ALLOW_DEBUG_RELEASE_SIGNING")?.equals("true", ignoreCase = true) == true ||
-        providers.gradleProperty("allowDebugReleaseSigning").orNull?.toBoolean() == true
+    envAllowDebugSigning?.equals("true", ignoreCase = true) == true ||
+        gradleAllowDebugSigning?.toBoolean() == true
 
 val releaseSigningError: String? =
     when {
         envReleaseKeystoreFile != null -> {
             val missingCredentials =
-                listOf("KEYSTORE_PASSWORD", "KEY_ALIAS").filter { name ->
-                    System.getenv(name).isNullOrBlank()
+                buildList {
+                    if (envKeystorePassword == null) add("KEYSTORE_PASSWORD")
+                    if (envKeyAlias == null) add("KEY_ALIAS")
                 }
             val keystoreFile = rootProject.file(envReleaseKeystoreFile)
             when {
@@ -103,13 +111,12 @@ android {
             if (releaseSigningError == null) {
                 if (envReleaseKeystoreFile != null) {
                     // Real release signing via environment variables (local release or CI).
-                    val keystorePassword = checkNotNull(System.getenv("KEYSTORE_PASSWORD"))
-                    val keyAliasValue = checkNotNull(System.getenv("KEY_ALIAS"))
+                    val keystorePassword = checkNotNull(envKeystorePassword)
                     storeFile = rootProject.file(envReleaseKeystoreFile)
                     storePassword = keystorePassword
-                    keyAlias = keyAliasValue
+                    keyAlias = checkNotNull(envKeyAlias)
                     // Use KEY_PASSWORD if set, otherwise fall back to KEYSTORE_PASSWORD
-                    keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: keystorePassword
+                    keyPassword = envKeyPassword ?: keystorePassword
                 } else {
                     // Explicit opt-in for non-distributable local/CI snapshot builds only.
                     logger.warn(

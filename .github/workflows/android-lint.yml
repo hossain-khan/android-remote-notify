@@ -7,6 +7,9 @@ on:
 
 env:
   EMAIL_API_KEY: 'FAKE_KEY_TO_PASS_CI'
+  # Post-merge check builds a non-distributable release snapshot without the Play keystore.
+  # Set at workflow level so every Gradle invocation (and the shared daemon) sees the same environment.
+  ALLOW_DEBUG_RELEASE_SIGNING: 'true'
 
 jobs:
   android-post-check:
@@ -34,9 +37,6 @@ jobs:
         run: ./gradlew lint
 
       - name: Build with Gradle
-        env:
-          # Post-merge check builds a non-distributable release snapshot without the Play keystore
-          ALLOW_DEBUG_RELEASE_SIGNING: 'true'
         run: ./gradlew build
 
       - name: Archive Problems Report
