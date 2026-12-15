@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -447,7 +450,13 @@ private fun NotifierConfigSuffixUi(
         NotifierType.WEBHOOK_REST_API, NotifierType.WEBHOOK_SLACK_WORKFLOW, NotifierType.WEBHOOK_DISCORD -> {
             // For webhook, show preview of JSON payload
             Column(modifier = modifier.fillMaxWidth()) {
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = "Sample Payload",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 state.sampleJsonPayload.forEach { jsonText ->
                     val formattedJson =
@@ -458,19 +467,23 @@ private fun NotifierConfigSuffixUi(
                                 jsonText
                             }
                         }
-                    SyntaxHighlightedCode(
-                        code = formattedJson,
-                        language = "json",
+                    Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp)
+                                .clip(RoundedCornerShape(8.dp))
                                 .border(
                                     width = 1.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant,
                                     shape = RoundedCornerShape(8.dp),
-                                ),
-                    )
+                                ).horizontalScroll(rememberScrollState()),
+                    ) {
+                        SyntaxHighlightedCode(
+                            code = formattedJson,
+                            language = "json",
+                        )
+                    }
                 }
             }
         }
