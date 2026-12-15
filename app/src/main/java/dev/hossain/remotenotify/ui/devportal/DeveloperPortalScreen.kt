@@ -28,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
@@ -160,6 +161,8 @@ data object DeveloperPortalScreen : Screen {
         data object DismissClearLogsDialog : Event
 
         data object ConfirmClearLogs : Event
+
+        data object SeedSampleLogs : Event
 
         data object ShowBatteryOptSheet : Event
 
@@ -566,6 +569,20 @@ class DeveloperPortalPresenter
                                 simulationResult = "✗ Failed to clear logs: ${e.message}"
                             } finally {
                                 showClearLogsDialog = false
+                            }
+                        }
+                    }
+
+                    DeveloperPortalScreen.Event.SeedSampleLogs -> {
+                        scope.launch {
+                            try {
+                                val seededCount = repository.seedSampleAlertCheckLogs()
+                                simulationResult = "✓ Seeded $seededCount sample log records"
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.e(e, "Failed to seed sample logs")
+                                simulationResult = "✗ Failed to seed sample logs: ${e.message}"
                             }
                         }
                     }
@@ -1382,6 +1399,15 @@ private fun AlertLogManagementCard(
                 ) {
                     Text("Clear Logs")
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = { state.eventSink(DeveloperPortalScreen.Event.SeedSampleLogs) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Seed Sample Logs")
             }
 
             if (state.totalChecks == 0) {
