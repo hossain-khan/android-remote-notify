@@ -6,6 +6,8 @@ import dev.hossain.remotenotify.notifier.NotificationSender
 import dev.hossain.remotenotify.notifier.NotifierType
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 /** Result of sending a simulated alert to every configured notification channel. */
@@ -91,7 +93,10 @@ class DeveloperPortalAlertSender
             alert: RemoteAlert,
         ): Boolean? =
             try {
-                notifier.sendNotification(alert)
+                // Senders use blocking OkHttp calls, so keep them off the main thread.
+                withContext(Dispatchers.IO) {
+                    notifier.sendNotification(alert)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

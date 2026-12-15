@@ -81,7 +81,6 @@ import dev.hossain.remotenotify.utils.findActivity
 import dev.hossain.remotenotify.utils.formatTimeElapsed
 import dev.hossain.remotenotify.worker.DEVICE_VITALS_CHECKER_DEBUG_WORKER_ID
 import dev.hossain.remotenotify.worker.DEVICE_VITALS_CHECKER_WORKER_ID
-import dev.hossain.remotenotify.worker.ObserveDeviceHealthWorker.Companion.WORK_DATA_KEY_LAST_RUN_TIMESTAMP_MS
 import dev.hossain.remotenotify.worker.sendOneTimeWorkRequest
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -260,12 +259,12 @@ class DeveloperPortalPresenter
                                     else -> it.state.name
                                 }
                             } ?: "Not scheduled"
-                        lastRunTimeMs =
-                            workInfo
-                                ?.progress
-                                ?.getLong(WORK_DATA_KEY_LAST_RUN_TIMESTAMP_MS, 0L)
-                                ?.takeIf { it > 0L }
-                        nextRunTimeMs = workInfo?.nextScheduleTimeMillis?.takeIf { it > 0L }
+                        // WorkManager clears progress when a run completes; the durable latest
+                        // check-log timestamp is used for "last run" instead.
+                        nextRunTimeMs =
+                            workInfo?.nextScheduleTimeMillis?.takeIf {
+                                it > 0L && it != Long.MAX_VALUE
+                            }
                     }
             }
 
@@ -294,6 +293,11 @@ class DeveloperPortalPresenter
                 repository.getFailedCheckLogCount().collect { value = it }
             }
 
+            // Durable "last run" proxy: the latest alert check log survives worker completion.
+            LaunchedEffect(Unit) {
+                repository.getLatestCheckLog().collect { lastRunTimeMs = it?.checkedOn }
+            }
+
             // Get configured alerts count
             val configuredAlertsCount by produceState(0) {
                 repository.getAllRemoteAlertFlow().collect { alerts ->
@@ -314,6 +318,10 @@ class DeveloperPortalPresenter
                 label: String,
                 alert: RemoteAlert,
             ) {
+                if (isTestingAllChannels || testingChannel != null) {
+                    simulationResult = "✗ Finish the channel test before simulating an alert."
+                    return
+                }
                 isSimulating = true
                 simulationResult = null
                 try {
@@ -421,6 +429,10 @@ class DeveloperPortalPresenter
 
                     is DeveloperPortalScreen.Event.TestNotificationChannel -> {
                         scope.launch {
+                            if (isSimulating || isTestingAllChannels) {
+                                simulationResult = "✗ Wait for the current test to finish."
+                                return@launch
+                            }
                             testingChannel = event.channelType
                             simulationResult = null
                             try {
@@ -464,6 +476,10 @@ class DeveloperPortalPresenter
 
                     DeveloperPortalScreen.Event.TestAllChannels -> {
                         scope.launch {
+                            if (isSimulating || testingChannel != null) {
+                                simulationResult = "✗ Wait for the current test to finish."
+                                return@launch
+                            }
                             isTestingAllChannels = true
                             simulationResult = null
                             try {
@@ -901,7 +917,7 @@ private fun WorkManagerTestingCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Last run:",
+                        text = "Last check log:",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1427,7 +1443,10 @@ private fun DeviceSimulationCard(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSimulating,
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
             ) {
                 if (state.isSimulating) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -1445,7 +1464,10 @@ private fun DeviceSimulationCard(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSimulating,
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
             ) {
                 Text("Send Battery Status Report")
             }
@@ -1484,7 +1506,10 @@ private fun DeviceSimulationCard(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSimulating,
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
             ) {
                 if (state.isSimulating) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -1502,7 +1527,10 @@ private fun DeviceSimulationCard(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isSimulating,
+                enabled =
+                    !state.isSimulating &&
+                        state.testingChannel == null &&
+                        !state.isTestingAllChannels,
             ) {
                 Text("Send Storage Status Report")
             }

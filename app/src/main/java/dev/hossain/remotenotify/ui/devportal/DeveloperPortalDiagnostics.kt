@@ -24,7 +24,7 @@ internal fun DeveloperPortalScreen.State.toDiagnosticsText(): String =
         appendLine("Check logs: $totalChecks total, $triggeredAlerts triggered, $failedDeliveries failed")
         appendLine("One-time work: ${oneTimeWorkState ?: "Not scheduled"}")
         appendLine("Periodic work: ${periodicWorkState ?: "Not scheduled"}")
-        lastRunTimeMs?.let { appendLine("Last run: ${formatDateTime(it)}") }
+        lastRunTimeMs?.let { appendLine("Last check log: ${formatDateTime(it)}") }
         nextRunTimeMs?.let { appendLine("Next run: ${formatDateTime(it)}") }
         emailQuotaRemaining?.let { appendLine("Email quota remaining: $it") }
     }.trimEnd()

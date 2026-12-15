@@ -47,7 +47,7 @@ class DeveloperPortalDiagnosticsTest {
         assertThat(text).contains("Check logs: 40 total, 7 triggered, 2 failed")
         assertThat(text).contains("One-time work: ✅ Succeeded")
         assertThat(text).contains("Periodic work: ⏳ Scheduled")
-        assertThat(text).contains("Last run:")
+        assertThat(text).contains("Last check log:")
         assertThat(text).contains("Next run:")
         assertThat(text).contains("Email quota remaining: 1")
     }
@@ -87,7 +87,7 @@ class DeveloperPortalDiagnosticsTest {
         assertThat(text).contains("Configured channels: none")
         assertThat(text).contains("One-time work: Not scheduled")
         assertThat(text).contains("Periodic work: Not scheduled")
-        assertThat(text).doesNotContain("Last run:")
+        assertThat(text).doesNotContain("Last check log:")
         assertThat(text).doesNotContain("Email quota remaining:")
     }
 }
