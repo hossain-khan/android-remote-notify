@@ -6,6 +6,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,16 +20,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,10 +43,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -304,6 +312,8 @@ fun NotificationMediumListUi(
     state: NotificationMediumListScreen.State,
     modifier: Modifier = Modifier,
 ) {
+    var notifierToReset by remember { mutableStateOf<NotificationMediumListScreen.NotifierMediumInfo?>(null) }
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -357,9 +367,7 @@ fun NotificationMediumListUi(
                         )
                     },
                     onResetConfiguration = {
-                        state.eventSink(
-                            NotificationMediumListScreen.Event.ResetMediumConfig(notifier.notifierType),
-                        )
+                        notifierToReset = notifier
                     },
                 )
             }
@@ -378,6 +386,34 @@ fun NotificationMediumListUi(
                     state.eventSink(NotificationMediumListScreen.Event.ShareFeedback)
                 }
             }
+        }
+
+        notifierToReset?.let { pendingReset ->
+            AlertDialog(
+                onDismissRequest = { notifierToReset = null },
+                title = { Text("Reset ${pendingReset.name}?") },
+                text = {
+                    Text("This will clear your ${pendingReset.name} configuration and stop sending alerts through this channel.")
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            state.eventSink(
+                                NotificationMediumListScreen.Event.ResetMediumConfig(pendingReset.notifierType),
+                            )
+                            notifierToReset = null
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text("Reset")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { notifierToReset = null }) {
+                        Text("Cancel")
+                    }
+                },
+            )
         }
     }
 }
@@ -398,29 +434,36 @@ private fun NotifierCard(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable(onClick = onEditConfiguration),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
     ) {
         ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = {
-                Text(text = notifier.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = notifier.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             },
             supportingContent = {
                 if (notifier.isConfigured) {
-                    notifier.configPreviewText?.let {
-                        Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    } ?: Text(
-                        text = "Configured",
+                    Text(
+                        text = notifier.configPreviewText ?: "Configured",
                         color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 } else {
                     Text(
                         text = "Not Configured",
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             },
@@ -428,18 +471,17 @@ private fun NotifierCard(
                 Icon(
                     painter = painterResource(id = notifier.notifierType.iconResId()),
                     contentDescription = "${notifier.name} notification medium",
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(32.dp),
+                    tint =
+                        if (notifier.isConfigured) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier = Modifier.size(28.dp),
                 )
             },
             trailingContent = {
-                Row {
-                    IconButton(onClick = onEditConfiguration) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Configure ${notifier.name}",
-                        )
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     AnimatedVisibility(
                         visible = notifier.isConfigured,
                         enter = fadeIn() + expandHorizontally(),
@@ -449,9 +491,15 @@ private fun NotifierCard(
                             Icon(
                                 painter = painterResource(id = R.drawable.reset_settings_24dp),
                                 contentDescription = "Reset ${notifier.name} configuration",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Configure ${notifier.name}",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
         )
