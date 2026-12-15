@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -67,12 +71,26 @@ internal fun TelegramConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.botToken ?: "",
             onValueChange = {
                 onConfigUpdate(config?.copy(botToken = it))
             },
             label = { Text("Bot Token") },
+            singleLine = true,
+            trailingIcon =
+                if (!config?.botToken.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(botToken = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear bot token",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions =
                 KeyboardOptions(
@@ -91,12 +109,26 @@ internal fun TelegramConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.chatId ?: "",
             onValueChange = {
                 onConfigUpdate(config?.copy(chatId = it))
             },
             label = { Text("Username/Chat ID") },
+            singleLine = true,
+            trailingIcon =
+                if (!config?.chatId.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(chatId = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear chat ID",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             isError = shouldShowValidationError && errors[ValidationKeys.CHAT_ID] != null,
             supportingText = {

@@ -7,13 +7,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.hossain.remotenotify.R
 import dev.hossain.remotenotify.data.ConfigValidationResult
 import dev.hossain.remotenotify.data.WebhookConfigDataStore.Companion.ValidationKeys
 import dev.hossain.remotenotify.model.AlertMediumConfig
@@ -68,12 +74,32 @@ internal fun WebhookConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.url ?: "",
             onValueChange = {
                 onConfigUpdate(config?.copy(url = it))
             },
             label = { Text("Webhook URL") },
+            singleLine = true,
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(id = R.drawable.webhook_24dp),
+                    contentDescription = null,
+                )
+            },
+            trailingIcon =
+                if (!config?.url.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(url = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear webhook URL",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions =
                 KeyboardOptions(

@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -67,10 +71,24 @@ internal fun TwilioConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.accountSid.orEmpty(),
             onValueChange = { onConfigUpdate(config?.copy(accountSid = it)) },
             label = { Text("Account SID") },
+            singleLine = true,
+            trailingIcon =
+                if (!config?.accountSid.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(accountSid = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear Account SID",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions =
                 KeyboardOptions(
@@ -89,10 +107,24 @@ internal fun TwilioConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.authToken.orEmpty(),
             onValueChange = { onConfigUpdate(config?.copy(authToken = it)) },
             label = { Text("Auth Token") },
+            singleLine = true,
+            trailingIcon =
+                if (!config?.authToken.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(authToken = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear Auth Token",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions =
                 KeyboardOptions(
@@ -111,10 +143,24 @@ internal fun TwilioConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.fromPhone.orEmpty(),
             onValueChange = { onConfigUpdate(config?.copy(fromPhone = it)) },
             label = { Text("From Phone Number") },
+            singleLine = true,
+            trailingIcon =
+                if (!config?.fromPhone.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(fromPhone = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear From Phone Number",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions =
                 KeyboardOptions(
@@ -133,10 +179,24 @@ internal fun TwilioConfigInputUi(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        TextField(
+        OutlinedTextField(
             value = config?.toPhone.orEmpty(),
             onValueChange = { onConfigUpdate(config?.copy(toPhone = it)) },
             label = { Text("To Phone Number") },
+            singleLine = true,
+            trailingIcon =
+                if (!config?.toPhone.isNullOrEmpty()) {
+                    {
+                        IconButton(onClick = { onConfigUpdate(config?.copy(toPhone = "")) }) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear To Phone Number",
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions =
                 KeyboardOptions(
