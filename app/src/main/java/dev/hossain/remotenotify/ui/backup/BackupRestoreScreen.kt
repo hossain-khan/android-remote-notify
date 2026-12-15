@@ -66,10 +66,12 @@ import dev.hossain.remotenotify.data.export.ConfigurationImporter
 import dev.hossain.remotenotify.data.export.ImportValidationResult
 import dev.hossain.remotenotify.data.export.getConfiguredNotifierTypes
 import dev.hossain.remotenotify.theme.ComposeAppTheme
+import dev.hossain.remotenotify.worker.AlertMonitoringScheduler
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
@@ -133,6 +135,7 @@ class BackupRestorePresenter
         private val configurationExporter: ConfigurationExporter,
         private val configurationImporter: ConfigurationImporter,
         private val analytics: Analytics,
+        private val alertMonitoringScheduler: AlertMonitoringScheduler,
     ) : Presenter<BackupRestoreScreen.State> {
         @Composable
         override fun present(): BackupRestoreScreen.State {
@@ -275,6 +278,15 @@ class BackupRestorePresenter
                                             alertsCount = config.alerts.size,
                                             notifiersCount = notifierCount,
                                         )
+                                        // Restored config may include notifiers and a custom interval;
+                                        // reconcile the schedule now so the device starts monitoring.
+                                        try {
+                                            alertMonitoringScheduler.ensureScheduled()
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            Timber.e(e, "Failed to schedule monitoring after config import")
+                                        }
                                     }
 
                                     is ConfigOperationResult.Error -> {

@@ -88,3 +88,13 @@ fun sendPeriodicWorkRequest(
         )
     Timber.i("Periodic work request scheduled successfully with interval: $intervalMinutes minutes")
 }
+
+/**
+ * Cancels the scheduled periodic health check, if any.
+ */
+fun cancelPeriodicWorkRequest(context: Context) {
+    Timber.i("Cancelling periodic health check work")
+    WorkManager
+        .getInstance(context)
+        .cancelUniqueWork(DEVICE_VITALS_CHECKER_WORKER_ID)
+}

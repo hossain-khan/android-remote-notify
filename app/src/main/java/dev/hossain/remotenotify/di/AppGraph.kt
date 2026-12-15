@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
+import dev.hossain.remotenotify.worker.AlertMonitoringScheduler
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Multibinds
@@ -40,6 +41,8 @@ interface AppGraph {
 //    Map<KClass<out ListenableWorker>, Provider<MetroWorkerFactory.WorkerInstanceFactory<*>>>
 //
     val workerFactory: WorkerFactory
+
+    val alertMonitoringScheduler: AlertMonitoringScheduler
 
     @DependencyGraph.Factory
     fun interface Factory {
