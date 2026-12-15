@@ -186,6 +186,45 @@ class AlertCheckLogDaoTest {
             assertThat(result?.checkedAt).isEqualTo(1_000L)
         }
 
+    @Test
+    fun `deleteAllCheckLogs removes every log but keeps alert configuration`() =
+        runTest {
+            insertAlertConfig(id = 1L)
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 1_000L,
+                status = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
+            )
+            insertLog(
+                alertConfigId = 1L,
+                checkedAt = 2_000L,
+                status = AlertDeliveryStatus.NOT_TRIGGERED,
+                notifierType = null,
+            )
+
+            dao.deleteAllCheckLogs()
+
+            assertThat(dao.getCheckLogCount().first()).isEqualTo(0)
+            assertThat(dao.getAllLogsWithConfig().first()).isEmpty()
+            assertThat(database.notificationDao().getAll()).hasSize(1)
+        }
+
+    @Test
+    fun `count queries reflect delivery statuses`() =
+        runTest {
+            insertAlertConfig(id = 1L)
+            insertLog(1L, 1_000L, AlertDeliveryStatus.SENT, NotifierType.EMAIL)
+            insertLog(1L, 2_000L, AlertDeliveryStatus.FAILED, NotifierType.TELEGRAM)
+            insertLog(1L, 3_000L, AlertDeliveryStatus.SKIPPED, NotifierType.EMAIL)
+            insertLog(1L, 4_000L, AlertDeliveryStatus.UNCONFIRMED, NotifierType.EMAIL)
+            insertLog(1L, 5_000L, AlertDeliveryStatus.NOT_TRIGGERED, null)
+
+            assertThat(dao.getCheckLogCount().first()).isEqualTo(5)
+            assertThat(dao.getTriggeredCheckLogCount().first()).isEqualTo(4)
+            assertThat(dao.getFailedCheckLogCount().first()).isEqualTo(1)
+        }
+
     private suspend fun insertAlertConfig(id: Long) {
         database.notificationDao().insert(
             AlertConfigEntity(

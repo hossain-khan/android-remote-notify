@@ -145,6 +145,28 @@ class RemoteAlertRepositoryImplTest {
         }
 
     @Test
+    fun `clearAlertCheckLogs deletes all logs through dao`() =
+        runTest {
+            coEvery { mockAlertCheckLogDao.deleteAllCheckLogs() } just Runs
+
+            repository.clearAlertCheckLogs()
+
+            coVerify(exactly = 1) { mockAlertCheckLogDao.deleteAllCheckLogs() }
+        }
+
+    @Test
+    fun `log count queries delegate to dao`() =
+        runTest {
+            every { mockAlertCheckLogDao.getCheckLogCount() } returns flowOf(12)
+            every { mockAlertCheckLogDao.getTriggeredCheckLogCount() } returns flowOf(7)
+            every { mockAlertCheckLogDao.getFailedCheckLogCount() } returns flowOf(2)
+
+            assertThat(repository.getCheckLogCount().first()).isEqualTo(12)
+            assertThat(repository.getTriggeredCheckLogCount().first()).isEqualTo(7)
+            assertThat(repository.getFailedCheckLogCount().first()).isEqualTo(2)
+        }
+
+    @Test
     fun `getLatestSuccessfulCheckForAlertAndNotifier should map entity from dao`() =
         runTest {
             // Given
