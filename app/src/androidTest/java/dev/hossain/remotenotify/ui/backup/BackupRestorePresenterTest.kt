@@ -18,6 +18,7 @@ import dev.hossain.remotenotify.data.export.ConfigurationExporter
 import dev.hossain.remotenotify.data.export.ConfigurationImporter
 import dev.hossain.remotenotify.data.export.ImportValidationResult
 import dev.hossain.remotenotify.data.export.NotifierConfigs
+import dev.hossain.remotenotify.worker.AlertMonitoringScheduler
 import io.mockk.MockKAnnotations
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -54,6 +55,9 @@ class BackupRestorePresenterTest {
     lateinit var analytics: Analytics
 
     @MockK
+    lateinit var alertMonitoringScheduler: AlertMonitoringScheduler
+
+    @MockK
     lateinit var mockContext: Context
 
     @MockK
@@ -84,6 +88,7 @@ class BackupRestorePresenterTest {
         coEvery { analytics.logConfigExport(any()) } just runs
         coEvery { analytics.logConfigImport(any(), any(), any()) } just runs
         coEvery { analytics.logConfigImport(any()) } just runs
+        coEvery { alertMonitoringScheduler.ensureScheduled() } returns true
     }
 
     @Test
@@ -300,6 +305,7 @@ class BackupRestorePresenterTest {
         coVerify { configurationImporter.importConfiguration(mockAppConfig, "pass", replaceExisting = true) }
         assertEquals("Configuration imported successfully", currentState().message)
         coVerify { analytics.logConfigImport(success = true, alertsCount = 0, notifiersCount = 0) }
+        coVerify { alertMonitoringScheduler.ensureScheduled() }
         assertNull(currentState().pendingImportConfig)
     }
 
@@ -326,6 +332,7 @@ class BackupRestorePresenterTest {
         coVerify { configurationImporter.importConfiguration(mockAppConfig, "pass", replaceExisting = true) }
         assertEquals("Import failed: decrypt error", currentState().message)
         coVerify { analytics.logConfigImport(success = false) }
+        coVerify(exactly = 0) { alertMonitoringScheduler.ensureScheduled() }
     }
 
     @Test
@@ -376,6 +383,7 @@ class BackupRestorePresenterTest {
                 configurationExporter = configurationExporter,
                 configurationImporter = configurationImporter,
                 analytics = analytics,
+                alertMonitoringScheduler = alertMonitoringScheduler,
             )
 
         composeRule.setContent {

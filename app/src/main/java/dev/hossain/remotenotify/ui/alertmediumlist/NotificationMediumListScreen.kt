@@ -41,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -62,8 +61,8 @@ import dev.hossain.remotenotify.notifier.NotificationSender
 import dev.hossain.remotenotify.notifier.NotifierType
 import dev.hossain.remotenotify.theme.ComposeAppTheme
 import dev.hossain.remotenotify.ui.alertmediumconfig.ConfigureNotificationMediumScreen
+import dev.hossain.remotenotify.worker.AlertMonitoringScheduler
 import dev.hossain.remotenotify.worker.DEFAULT_PERIODIC_INTERVAL_MINUTES
-import dev.hossain.remotenotify.worker.sendPeriodicWorkRequest
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -72,8 +71,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import timber.log.Timber
@@ -165,14 +163,16 @@ class NotificationMediumListPresenter
         private val appPreferencesDataStore: AppPreferencesDataStore,
         private val notifiers: Set<@JvmSuppressWildcards NotificationSender>,
         private val analytics: Analytics,
+        private val alertMonitoringScheduler: AlertMonitoringScheduler,
     ) : Presenter<NotificationMediumListScreen.State> {
-        private val workerIntervalFlow = MutableStateFlow(DEFAULT_PERIODIC_INTERVAL_MINUTES)
+        // Null until the user changes the interval, so opening this screen never overwrites a
+        // persisted custom interval with the default value.
+        private val workerIntervalUpdates = MutableStateFlow<Long?>(null)
 
         @OptIn(FlowPreview::class)
         @Composable
         override fun present(): NotificationMediumListScreen.State {
             val scope = rememberCoroutineScope()
-            val context = LocalContext.current
             // Use remember and mutableStateOf to make the list observable
             var notifierMediumInfoList by remember { mutableStateOf(emptyList<NotificationMediumListScreen.NotifierMediumInfo>()) }
 
@@ -190,20 +190,16 @@ class NotificationMediumListPresenter
                     when (result) {
                         is ConfigureNotificationMediumScreen.ConfigurationResult.Configured -> {
                             scope.launch {
-                                // Get the last saved interval
-                                val intervalMinutes = appPreferencesDataStore.workerIntervalFlow.first()
-
-                                Timber.d(
-                                    "Notifier configured: ${result.notifierType}, initializing worker with interval: $intervalMinutes minutes",
-                                )
-
-                                // Initialize/update the worker
-                                sendPeriodicWorkRequest(context, intervalMinutes)
+                                Timber.d("Notifier configured: ${result.notifierType}, ensuring monitoring is scheduled")
+                                alertMonitoringScheduler.ensureScheduled()
                             }
                         }
 
                         ConfigureNotificationMediumScreen.ConfigurationResult.NotConfigured -> {
-                            // Do nothing
+                            // Test config can persist credentials before returning; reconcile schedule either way.
+                            scope.launch {
+                                alertMonitoringScheduler.ensureScheduled()
+                            }
                         }
                     }
                 }
@@ -230,16 +226,15 @@ class NotificationMediumListPresenter
 
             LaunchedEffect(Unit) {
                 // Set up debounced updates to avoid frequent worker setup
-                workerIntervalFlow
+                workerIntervalUpdates
+                    .filterNotNull()
                     // Wait for 1 second of inactivity
                     .debounce(1_000L)
-                    .filter {
-                        it != DEFAULT_PERIODIC_INTERVAL_MINUTES
-                    }.collect { minutes ->
+                    .collect { minutes ->
                         Timber.d("Worker interval updated: $minutes minutes")
                         appPreferencesDataStore.saveWorkerInterval(minutes)
-                        // Also setup the worker interval
-                        sendPeriodicWorkRequest(context = context, repeatIntervalMinutes = minutes)
+                        // Reconcile the schedule for every interval, including the default value
+                        alertMonitoringScheduler.ensureScheduled()
                     }
             }
 
@@ -257,6 +252,8 @@ class NotificationMediumListPresenter
                             notifiers.find { it.notifierType == event.notifierType }?.clearConfig()
                             // Update the list after clearing config
                             updateNotifierList()
+                            // Cancel monitoring when the last valid notifier was removed
+                            alertMonitoringScheduler.ensureScheduled()
                         }
                     }
 
@@ -265,7 +262,7 @@ class NotificationMediumListPresenter
                     }
 
                     is NotificationMediumListScreen.Event.OnWorkerIntervalUpdated -> {
-                        workerIntervalFlow.value = event.minutes // Trigger debounced update
+                        workerIntervalUpdates.value = event.minutes // Trigger debounced update
                     }
 
                     NotificationMediumListScreen.Event.ShareFeedback -> {
