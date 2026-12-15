@@ -4,12 +4,23 @@
 ### Release Checklist
 - [ ] Update version code and name in `app/build.gradle.kts`.
 - [ ] Update `release-notes.md` with release notes.
-- [ ] Check `local.properties` for correct keystore path and password.
+- [ ] Verify release signing environment variables (`KEYSTORE_FILE`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, optional `KEY_PASSWORD`).
 - [ ] Build release bundle **locally**: `./gradlew clean assembleRelease bundleRelease`.
 - [ ] Test release build locally.
 - [ ] **Upload AAB to Google Play Console from your local machine** (not from GitHub Actions).
 
 -----------------------------------------------------------------------------
+
+## Release v1.26
+- 🐞 Fixed notification delivery tracking: failed deliveries are no longer recorded as sent, each notification channel retries independently, and check history now shows Sent / Failed / Skipped / Unconfirmed outcomes.
+- ⏰ Guaranteed periodic monitoring: the background schedule now self-heals on app start, updates after notifier or interval changes, restores after configuration import, and cancels when no notifier is configured.
+- 📈 Fixed the "Last Check Status" card not showing live worker status.
+- 🔄 Notification channels list now refreshes immediately after configuring a medium.
+- ✉️ Fixed Telegram notifications with newlines and special characters by properly JSON-encoding message payloads.
+- 🔐 Release builds now require explicit signing configuration and fail fast instead of silently falling back to the debug keystore.
+- ⚒️ CI now uses a Maven Central mirror to avoid transient rate-limit failures.
+
+Full changelog: https://github.com/hossain-khan/android-remote-notify/releases/tag/v1.26
 
 ## Release v1.25
 - 🆕 Upgraded syntax highlighting library `compose-highlight` to version 0.41.1.
