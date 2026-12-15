@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -58,7 +60,10 @@ internal fun WorkerConfigCard(
 
     Card(
         modifier = modifier,
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
     ) {
         Column(
             modifier =
@@ -73,25 +78,36 @@ internal fun WorkerConfigCard(
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = "Check frequency configuration",
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(32.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
                 )
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    text = "Check Frequency",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Check Frequency",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Alert checked every ${formatDuration(intervalSliderValue.toInt())}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = formatDuration(intervalSliderValue.toInt()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "Alert checked every ${formatDuration(intervalSliderValue.toInt())}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Slider(
                 value = intervalSliderValue,
@@ -103,9 +119,7 @@ internal fun WorkerConfigCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     SliderDefaults.colors(
-                        // Increase contrast for the inactive track
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        // Make active part more prominent
+                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         activeTrackColor = MaterialTheme.colorScheme.primary,
                         thumbColor = MaterialTheme.colorScheme.primary,
                     ),
