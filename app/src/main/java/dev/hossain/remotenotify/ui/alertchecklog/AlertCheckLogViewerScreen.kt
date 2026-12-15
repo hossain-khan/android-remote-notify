@@ -28,32 +28,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -71,14 +75,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -283,7 +288,6 @@ fun AlertCheckLogViewerUi(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showFilterSheet by remember { mutableStateOf(false) }
-    var showOptionsMenu by remember { mutableStateOf(false) }
     var showDatePickerDialog by remember { mutableStateOf(false) }
     var datePickerMode by remember { mutableIntStateOf(0) } // 0 for start date, 1 for end date
 
@@ -327,6 +331,19 @@ fun AlertCheckLogViewerUi(
                     }
                 },
                 actions = {
+                    if (hasActiveFilters) {
+                        IconButton(
+                            onClick = {
+                                state.eventSink(AlertCheckLogViewerScreen.Event.ClearFilters)
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear all filters",
+                            )
+                        }
+                    }
+
                     // Filter button with badge if filters are active
                     IconButton(onClick = { showFilterSheet = true }) {
                         BadgedBox(
@@ -345,50 +362,6 @@ fun AlertCheckLogViewerUi(
                                     } else {
                                         MaterialTheme.colorScheme.onSurface
                                     },
-                            )
-                        }
-                    }
-
-                    // Options menu
-                    Box {
-                        IconButton(onClick = { showOptionsMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More options",
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showOptionsMenu,
-                            onDismissRequest = { showOptionsMenu = false },
-                            offset = DpOffset(x = (-16).dp, y = 0.dp),
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Export Logs") },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Share, contentDescription = null) // Menu item has text label
-                                },
-                                onClick = {
-                                    showOptionsMenu = false
-                                    state.eventSink(AlertCheckLogViewerScreen.Event.ExportLogs(state.filteredLogs))
-                                    coroutineScope.launch {
-                                        val result =
-                                            snackbarHostState.showSnackbar(
-                                                message = "Export feature coming soon!",
-                                                actionLabel = "OK",
-                                            )
-                                    }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Clear All Filters") },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Clear, contentDescription = null) // Menu item has text label
-                                },
-                                enabled = hasActiveFilters,
-                                onClick = {
-                                    showOptionsMenu = false
-                                    state.eventSink(AlertCheckLogViewerScreen.Event.ClearFilters)
-                                },
                             )
                         }
                     }
@@ -417,10 +390,6 @@ fun AlertCheckLogViewerUi(
                 }
             } else if (state.logs.isEmpty()) {
                 EmptyLogsState()
-            } else if (state.filteredLogs.isEmpty()) {
-                NoMatchingLogsState(
-                    onClearFilters = { state.eventSink(AlertCheckLogViewerScreen.Event.ClearFilters) },
-                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -442,18 +411,34 @@ fun AlertCheckLogViewerUi(
                         )
                     }
 
-                    // Active filters display
-                    if (hasActiveFilters) {
+                    item(key = "quick_filters") {
+                        QuickFilterChipsRow(
+                            showTriggeredOnly = state.showTriggeredOnly,
+                            selectedAlertType = state.selectedAlertType,
+                            onToggleTriggeredOnly = {
+                                state.eventSink(AlertCheckLogViewerScreen.Event.ToggleTriggeredOnly)
+                            },
+                            onSelectAlertType = { alertType ->
+                                val nextType = if (state.selectedAlertType == alertType) null else alertType
+                                state.eventSink(AlertCheckLogViewerScreen.Event.FilterByAlertType(nextType))
+                            },
+                        )
+                    }
+
+                    // Active sheet-only filters display (notifier type & date range)
+                    val hasSheetFilters =
+                        state.selectedNotifierType != null ||
+                            state.dateRange.first != null ||
+                            state.dateRange.second != null
+                    if (hasSheetFilters) {
                         item(key = "active_filters") {
                             ActiveFiltersSection(
-                                showTriggeredOnly = state.showTriggeredOnly,
-                                alertType = state.selectedAlertType,
+                                showTriggeredOnly = false,
+                                alertType = null,
                                 notifierType = state.selectedNotifierType,
                                 dateRange = state.dateRange,
                                 onClearFilter = { filter ->
                                     when (filter) {
-                                        "triggered" -> state.eventSink(AlertCheckLogViewerScreen.Event.ToggleTriggeredOnly)
-                                        "alertType" -> state.eventSink(AlertCheckLogViewerScreen.Event.FilterByAlertType(null))
                                         "notifierType" -> state.eventSink(AlertCheckLogViewerScreen.Event.FilterByNotifierType(null))
                                         "dateRange" -> state.eventSink(AlertCheckLogViewerScreen.Event.FilterByDateRange(null, null))
                                     }
@@ -463,52 +448,60 @@ fun AlertCheckLogViewerUi(
                         }
                     }
 
-                    items(
-                        count = state.filteredLogs.size,
-                        key = { index -> state.filteredLogs[index].checkedOn },
-                    ) { index ->
-                        val log = state.filteredLogs[index]
-                        val isExpanded = expandedLogId == log.checkedOn
+                    if (state.filteredLogs.isEmpty()) {
+                        item(key = "no_matching_logs") {
+                            NoMatchingLogsState(
+                                onClearFilters = { state.eventSink(AlertCheckLogViewerScreen.Event.ClearFilters) },
+                            )
+                        }
+                    } else {
+                        items(
+                            count = state.filteredLogs.size,
+                            key = { index -> state.filteredLogs[index].checkedOn },
+                        ) { index ->
+                            val log = state.filteredLogs[index]
+                            val isExpanded = expandedLogId == log.checkedOn
 
-                        LogItemCard(
-                            log = log,
-                            isExpanded = isExpanded,
-                            onClick = {
-                                expandedLogId = if (isExpanded) -1L else log.checkedOn
-                            },
-                            onCopyDetails = {
-                                val logDetails =
-                                    buildString {
-                                        append("Type: ${log.alertType.name}\n")
-                                        append("Time: ${formatDateTime(log.checkedOn)}\n")
-                                        append(
-                                            "Status: ${
-                                                when (log.deliveryStatus) {
-                                                    AlertDeliveryStatus.SENT -> "Alert Sent"
-                                                    AlertDeliveryStatus.FAILED -> "Delivery Failed"
-                                                    AlertDeliveryStatus.SKIPPED -> "Delivery Skipped"
-                                                    AlertDeliveryStatus.UNCONFIRMED -> "Alert Triggered (Unconfirmed)"
-                                                    AlertDeliveryStatus.NOT_TRIGGERED -> "Alert Not Triggered"
-                                                }
-                                            }\n",
-                                        )
+                            LogItemCard(
+                                log = log,
+                                isExpanded = isExpanded,
+                                onClick = {
+                                    expandedLogId = if (isExpanded) -1L else log.checkedOn
+                                },
+                                onCopyDetails = {
+                                    val logDetails =
+                                        buildString {
+                                            append("Type: ${log.alertType.name}\n")
+                                            append("Time: ${formatDateTime(log.checkedOn)}\n")
+                                            append(
+                                                "Status: ${
+                                                    when (log.deliveryStatus) {
+                                                        AlertDeliveryStatus.SENT -> "Alert Sent"
+                                                        AlertDeliveryStatus.FAILED -> "Delivery Failed"
+                                                        AlertDeliveryStatus.SKIPPED -> "Delivery Skipped"
+                                                        AlertDeliveryStatus.UNCONFIRMED -> "Alert Triggered (Unconfirmed)"
+                                                        AlertDeliveryStatus.NOT_TRIGGERED -> "Alert Not Triggered"
+                                                    }
+                                                }\n",
+                                            )
 
-                                        if (log.alertType == AlertType.BATTERY) {
-                                            append("Battery Level: ${log.stateValue}% (Threshold: ${log.configBatteryPercentage}%)\n")
-                                        } else {
-                                            append("Free Storage: ${log.stateValue}GB (Threshold: ${log.configStorageMinSpaceGb}GB)\n")
+                                            if (log.alertType == AlertType.BATTERY) {
+                                                append("Battery Level: ${log.stateValue}% (Threshold: ${log.configBatteryPercentage}%)\n")
+                                            } else {
+                                                append("Free Storage: ${log.stateValue}GB (Threshold: ${log.configStorageMinSpaceGb}GB)\n")
+                                            }
+
+                                            if (log.deliveryStatus.isAlertTriggered && log.notifierType != null) {
+                                                append("Notifier: ${log.notifierType.displayName}\n")
+                                            }
                                         }
-
-                                        if (log.deliveryStatus.isAlertTriggered && log.notifierType != null) {
-                                            append("Notifier: ${log.notifierType.displayName}\n")
-                                        }
+                                    clipboard.nativeClipboard.setPrimaryClip(ClipData.newPlainText("Log Details", logDetails))
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("Log details copied to clipboard")
                                     }
-                                clipboard.nativeClipboard.setPrimaryClip(ClipData.newPlainText("Log Details", logDetails))
-                                coroutineScope.launch {
-                                    snackbarHostState.showSnackbar("Log details copied to clipboard")
-                                }
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -611,6 +604,72 @@ fun AlertCheckLogViewerUi(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickFilterChipsRow(
+    showTriggeredOnly: Boolean,
+    selectedAlertType: AlertType?,
+    onToggleTriggeredOnly: () -> Unit,
+    onSelectAlertType: (AlertType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "quick_triggered") {
+            FilterChip(
+                selected = showTriggeredOnly,
+                onClick = onToggleTriggeredOnly,
+                leadingIcon =
+                    if (showTriggeredOnly) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                label = { Text("Triggered Only") },
+            )
+        }
+
+        item(key = "quick_battery") {
+            val isSelected = selectedAlertType == AlertType.BATTERY
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelectAlertType(AlertType.BATTERY) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.battery_5_bar_24dp),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                label = { Text("Battery") },
+            )
+        }
+
+        item(key = "quick_storage") {
+            val isSelected = selectedAlertType == AlertType.STORAGE
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelectAlertType(AlertType.STORAGE) },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.hard_disk_24dp),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                label = { Text("Storage") },
+            )
         }
     }
 }
@@ -775,39 +834,55 @@ private fun LogItemCard(
         when (log.deliveryStatus) {
             AlertDeliveryStatus.SENT -> MaterialTheme.colorScheme.errorContainer
 
-            AlertDeliveryStatus.FAILED -> MaterialTheme.colorScheme.surfaceVariant
+            AlertDeliveryStatus.FAILED -> MaterialTheme.colorScheme.surfaceContainerHigh
 
             AlertDeliveryStatus.SKIPPED,
             AlertDeliveryStatus.UNCONFIRMED,
             AlertDeliveryStatus.NOT_TRIGGERED,
-            -> MaterialTheme.colorScheme.surface
+            -> MaterialTheme.colorScheme.surfaceContainerLow
         },
         label = "cardColor",
     )
     val statusText =
         when (log.deliveryStatus) {
             AlertDeliveryStatus.SENT -> {
-                "Alert triggered & sent via ${log.notifierType?.displayName ?: "N/A"}"
+                "Sent via ${log.notifierType?.displayName ?: "N/A"}"
             }
 
             AlertDeliveryStatus.FAILED -> {
-                "Alert triggered · Delivery failed via ${log.notifierType?.displayName ?: "N/A"}"
+                "Delivery failed via ${log.notifierType?.displayName ?: "N/A"}"
             }
 
             AlertDeliveryStatus.SKIPPED -> {
-                "Alert triggered · Delivery skipped for ${log.notifierType?.displayName ?: "N/A"}"
+                "Delivery skipped (${log.notifierType?.displayName ?: "N/A"})"
             }
 
             AlertDeliveryStatus.UNCONFIRMED -> {
-                "Alert triggered · Delivery unconfirmed via ${log.notifierType?.displayName ?: "N/A"}"
+                "Triggered · Unconfirmed (${log.notifierType?.displayName ?: "N/A"})"
             }
 
             AlertDeliveryStatus.NOT_TRIGGERED -> {
-                "Alert not triggered"
+                "Not triggered"
             }
         }
     val isEmphasizedStatus =
         log.deliveryStatus == AlertDeliveryStatus.SENT || log.deliveryStatus == AlertDeliveryStatus.FAILED
+    val statusBadgeContainerColor =
+        when (log.deliveryStatus) {
+            AlertDeliveryStatus.SENT -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+            AlertDeliveryStatus.FAILED -> MaterialTheme.colorScheme.errorContainer
+            AlertDeliveryStatus.UNCONFIRMED -> MaterialTheme.colorScheme.tertiaryContainer
+            AlertDeliveryStatus.SKIPPED -> MaterialTheme.colorScheme.secondaryContainer
+            AlertDeliveryStatus.NOT_TRIGGERED -> MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+    val statusBadgeContentColor =
+        when (log.deliveryStatus) {
+            AlertDeliveryStatus.SENT -> MaterialTheme.colorScheme.onErrorContainer
+            AlertDeliveryStatus.FAILED -> MaterialTheme.colorScheme.onErrorContainer
+            AlertDeliveryStatus.UNCONFIRMED -> MaterialTheme.colorScheme.onTertiaryContainer
+            AlertDeliveryStatus.SKIPPED -> MaterialTheme.colorScheme.onSecondaryContainer
+            AlertDeliveryStatus.NOT_TRIGGERED -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
 
     Card(
         modifier =
@@ -817,12 +892,16 @@ private fun LogItemCard(
         colors = CardDefaults.cardColors(containerColor = cardColor),
     ) {
         ListItem(
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = {
                 Text(
-                    when (log.alertType) {
-                        AlertType.BATTERY -> "Battery Check"
-                        AlertType.STORAGE -> "Storage Check"
-                    },
+                    text =
+                        when (log.alertType) {
+                            AlertType.BATTERY -> "Battery Check"
+                            AlertType.STORAGE -> "Storage Check"
+                        },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
             },
             supportingContent = {
@@ -832,17 +911,11 @@ private fun LogItemCard(
                         text =
                             when (log.alertType) {
                                 AlertType.BATTERY -> {
-                                    buildString {
-                                        append("${log.stateValue}% battery")
-                                        append(" (Alert threshold: ${log.configBatteryPercentage}%)")
-                                    }
+                                    "${log.stateValue}% battery (Threshold: ${log.configBatteryPercentage}%)"
                                 }
 
                                 AlertType.STORAGE -> {
-                                    buildString {
-                                        append("${log.stateValue} GB storage")
-                                        append(" (Alert threshold: ${log.configStorageMinSpaceGb} GB)")
-                                    }
+                                    "${log.stateValue} GB free (Threshold: ${log.configStorageMinSpaceGb} GB)"
                                 }
                             },
                         style = MaterialTheme.typography.bodyMedium,
@@ -851,21 +924,19 @@ private fun LogItemCard(
                     Text(
                         text = "Checked ${formatTimeElapsed(log.checkedOn)}",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = statusBadgeContainerColor,
                     ) {
                         Text(
                             text = statusText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color =
-                                if (isEmphasizedStatus) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusBadgeContentColor,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
 
@@ -927,6 +998,18 @@ private fun LogItemCard(
                         },
                 )
             },
+            trailingContent = {
+                Icon(
+                    imageVector =
+                        if (isExpanded) {
+                            Icons.Default.KeyboardArrowUp
+                        } else {
+                            Icons.Default.KeyboardArrowDown
+                        },
+                    contentDescription = if (isExpanded) "Collapse details" else "Expand details",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
         )
     }
 }
@@ -978,7 +1061,10 @@ private fun LogsSummaryInfo(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.format_list_bulleted_24dp),
                             contentDescription = null,
@@ -991,12 +1077,16 @@ private fun LogsSummaryInfo(
                                 text = "Showing $filteredLogs of $totalLogs logs",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         } else {
                             Text(
                                 text = "Total $totalLogs logs",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -1004,9 +1094,17 @@ private fun LogsSummaryInfo(
                     if (hasActiveFilters) {
                         TextButton(
                             onClick = onClearFilters,
+                            colors =
+                                ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
                             modifier = Modifier.padding(start = 8.dp),
                         ) {
-                            Text("Clear Filters")
+                            Text(
+                                text = "Clear Filters",
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }
