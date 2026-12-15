@@ -65,6 +65,10 @@ fun validateKeystoreConfig(
 
 val releaseSigningError: String? =
     when {
+        injectedStoreFile != null && !providers.gradleProperty("android.injected.signing.key.password").isPresent ->
+            "Release signing is misconfigured: android.injected.signing.key.password must be set " +
+                "when android.injected.signing.store.file is set."
+
         injectedStoreFile != null ->
             validateKeystoreConfig(
                 storeFilePath = injectedStoreFile,
