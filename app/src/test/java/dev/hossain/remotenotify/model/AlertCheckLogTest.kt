@@ -56,6 +56,49 @@ class AlertCheckLogTest {
         assertThat(result.notifierType).isNull()
         assertThat(result.isAlertSent).isFalse()
         assertThat(result.alertType).isEqualTo(AlertType.STORAGE)
+        assertThat(result.deliveryStatus).isEqualTo(AlertDeliveryStatus.NOT_TRIGGERED)
+    }
+
+    @Test
+    fun `AlertCheckLogEntity toAlertCheckLog preserves failed delivery status`() {
+        val entity =
+            AlertCheckLogEntity(
+                id = 3L,
+                alertConfigId = 102L,
+                checkedAt = 1710500000000L,
+                alertStateValue = 15,
+                alertTriggered = false,
+                alertType = AlertType.BATTERY,
+                notifierType = NotifierType.EMAIL,
+                deliveryStatus = AlertDeliveryStatus.FAILED,
+            )
+
+        val result = entity.toAlertCheckLog()
+
+        assertThat(result.isAlertSent).isFalse()
+        assertThat(result.deliveryStatus).isEqualTo(AlertDeliveryStatus.FAILED)
+        assertThat(result.deliveryStatus.isAlertTriggered).isTrue()
+        assertThat(result.notifierType).isEqualTo(NotifierType.EMAIL)
+    }
+
+    @Test
+    fun `AlertCheckLogEntity toAlertCheckLog preserves unconfirmed legacy status`() {
+        val entity =
+            AlertCheckLogEntity(
+                id = 4L,
+                alertConfigId = 103L,
+                checkedAt = 1710500000000L,
+                alertStateValue = 15,
+                alertTriggered = true,
+                alertType = AlertType.BATTERY,
+                notifierType = NotifierType.EMAIL,
+                deliveryStatus = AlertDeliveryStatus.UNCONFIRMED,
+            )
+
+        val result = entity.toAlertCheckLog()
+
+        assertThat(result.deliveryStatus).isEqualTo(AlertDeliveryStatus.UNCONFIRMED)
+        assertThat(result.deliveryStatus.isAlertTriggered).isTrue()
     }
 
     @Test

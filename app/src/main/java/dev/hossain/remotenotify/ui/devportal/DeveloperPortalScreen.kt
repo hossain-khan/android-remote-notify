@@ -232,8 +232,8 @@ class DeveloperPortalPresenter
                     value =
                         Triple(
                             logs.size, // total checks
-                            logs.count { it.isAlertSent }, // triggered alerts
-                            0, // failed (not tracked separately)
+                            logs.count { it.deliveryStatus.isAlertTriggered }, // triggered alerts (sent, failed, or skipped)
+                            0,
                         )
                 }
             }

@@ -2,14 +2,22 @@ package dev.hossain.remotenotify.data
 
 import com.google.common.truth.Truth.assertThat
 import dev.hossain.remotenotify.db.AlertCheckLogDao
+import dev.hossain.remotenotify.db.AlertCheckLogEntity
 import dev.hossain.remotenotify.db.AlertConfigDao
 import dev.hossain.remotenotify.db.AlertConfigEntity
+import dev.hossain.remotenotify.model.AlertDeliveryStatus
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.model.RemoteAlert
+import dev.hossain.remotenotify.notifier.NotifierType
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -91,6 +99,95 @@ class RemoteAlertRepositoryImplTest {
 
             // Then
             assertThat(result).isEqualTo(0)
+        }
+
+    @Test
+    fun `insertAlertCheckLog should persist delivery status and derive triggered flag`() =
+        runTest {
+            // Given
+            val capturedSlot = slot<AlertCheckLogEntity>()
+            coEvery { mockAlertCheckLogDao.insert(capture(capturedSlot)) } just Runs
+
+            // When
+            repository.insertAlertCheckLog(
+                alertId = 1L,
+                alertType = AlertType.BATTERY,
+                alertStateValue = 15,
+                deliveryStatus = AlertDeliveryStatus.FAILED,
+                notifierType = NotifierType.EMAIL,
+            )
+
+            // Then
+            assertThat(capturedSlot.captured.alertTriggered).isFalse()
+            assertThat(capturedSlot.captured.deliveryStatus).isEqualTo(AlertDeliveryStatus.FAILED)
+            assertThat(capturedSlot.captured.notifierType).isEqualTo(NotifierType.EMAIL)
+        }
+
+    @Test
+    fun `insertAlertCheckLog should mark triggered flag true only for sent status`() =
+        runTest {
+            // Given
+            val capturedSlot = slot<AlertCheckLogEntity>()
+            coEvery { mockAlertCheckLogDao.insert(capture(capturedSlot)) } just Runs
+
+            // When
+            repository.insertAlertCheckLog(
+                alertId = 1L,
+                alertType = AlertType.BATTERY,
+                alertStateValue = 15,
+                deliveryStatus = AlertDeliveryStatus.SENT,
+                notifierType = NotifierType.EMAIL,
+            )
+
+            // Then
+            assertThat(capturedSlot.captured.alertTriggered).isTrue()
+            assertThat(capturedSlot.captured.deliveryStatus).isEqualTo(AlertDeliveryStatus.SENT)
+        }
+
+    @Test
+    fun `getLatestSuccessfulCheckForAlertAndNotifier should map entity from dao`() =
+        runTest {
+            // Given
+            val entity =
+                AlertCheckLogEntity(
+                    id = 10L,
+                    alertConfigId = 1L,
+                    checkedAt = 1_000L,
+                    alertStateValue = 15,
+                    alertTriggered = true,
+                    alertType = AlertType.BATTERY,
+                    notifierType = NotifierType.EMAIL,
+                    deliveryStatus = AlertDeliveryStatus.SENT,
+                )
+            every {
+                mockAlertCheckLogDao.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL)
+            } returns flowOf(entity)
+
+            // When
+            val result = repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL).first()
+
+            // Then
+            assertThat(result).isNotNull()
+            assertThat(result?.checkedOn).isEqualTo(1_000L)
+            assertThat(result?.isAlertSent).isTrue()
+            assertThat(result?.deliveryStatus).isEqualTo(AlertDeliveryStatus.SENT)
+            assertThat(result?.notifierType).isEqualTo(NotifierType.EMAIL)
+            assertThat(result?.stateValue).isEqualTo(15)
+        }
+
+    @Test
+    fun `getLatestSuccessfulCheckForAlertAndNotifier should return null when none found`() =
+        runTest {
+            // Given
+            every {
+                mockAlertCheckLogDao.getLatestSuccessfulCheckForAlertAndNotifier(999L, NotifierType.EMAIL)
+            } returns flowOf(null)
+
+            // When
+            val result = repository.getLatestSuccessfulCheckForAlertAndNotifier(999L, NotifierType.EMAIL).first()
+
+            // Then
+            assertThat(result).isNull()
         }
 
     @Test

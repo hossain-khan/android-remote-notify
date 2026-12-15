@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import dev.hossain.remotenotify.analytics.Analytics
 import dev.hossain.remotenotify.data.RemoteAlertRepository
 import dev.hossain.remotenotify.model.AlertCheckLog
+import dev.hossain.remotenotify.model.AlertDeliveryStatus
 import dev.hossain.remotenotify.model.AlertMode
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.model.RemoteAlert
@@ -28,7 +29,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -124,7 +124,6 @@ class ObserveDeviceHealthWorkerTest {
             coVerify(exactly = 0) { repository.insertAlertCheckLog(any(), any(), any(), any(), any()) }
         }
 
-    @Ignore("Test has incomplete mock setup - repository.insertAlertCheckLog needs proper mocking")
     @Test
     fun `doWork logs battery check but doesn't notify when threshold not met`() =
         runTest {
@@ -138,7 +137,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 50 // Battery level above threshold
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(null)
 
             // When
             val result = worker.doWork()
@@ -146,7 +145,7 @@ class ObserveDeviceHealthWorkerTest {
             // Then
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify(exactly = 0) { notificationSender.sendNotification(any()) }
-            coVerify(exactly = 1) { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 50, false, null) }
+            coVerify(exactly = 1) { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 50, AlertDeliveryStatus.NOT_TRIGGERED, null) }
         }
 
     @Test
@@ -162,7 +161,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15 // Battery level below threshold
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(null)
 
             // When
             val result = worker.doWork()
@@ -171,7 +170,7 @@ class ObserveDeviceHealthWorkerTest {
             val triggeredAlert = batteryAlert.copy(currentBatteryLevel = 15)
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify { notificationSender.sendNotification(triggeredAlert) }
-            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, true, NotifierType.EMAIL) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, AlertDeliveryStatus.SENT, NotifierType.EMAIL) }
         }
 
     @Test
@@ -197,8 +196,8 @@ class ObserveDeviceHealthWorkerTest {
             val statusAlert = batteryAlert.copy(currentBatteryLevel = 80)
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify { notificationSender.sendNotification(statusAlert) }
-            coVerify(exactly = 0) { repository.getLatestCheckForAlert(any()) }
-            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 80, true, NotifierType.TELEGRAM) }
+            coVerify(exactly = 0) { repository.getLatestSuccessfulCheckForAlertAndNotifier(any(), any()) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 80, AlertDeliveryStatus.SENT, NotifierType.TELEGRAM) }
         }
 
     @Test
@@ -223,7 +222,7 @@ class ObserveDeviceHealthWorkerTest {
             // Then
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify(exactly = 0) { notificationSender.sendNotification(any()) }
-            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 80, false, NotifierType.EMAIL) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 80, AlertDeliveryStatus.SKIPPED, NotifierType.EMAIL) }
         }
 
     @Test
@@ -251,7 +250,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(recentSentLog)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(recentSentLog)
 
             // When
             val result = worker.doWork()
@@ -260,6 +259,75 @@ class ObserveDeviceHealthWorkerTest {
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify(exactly = 0) { notificationSender.sendNotification(any()) }
             coVerify(exactly = 0) { repository.insertAlertCheckLog(any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `doWork skips notifier with recent successful send but retries other notifier`() =
+        runTest {
+            // Given
+            val sentNotifier = mockk<NotificationSender>()
+            val retryNotifier = mockk<NotificationSender>()
+            every { sentNotifier.notifierType } returns NotifierType.TELEGRAM
+            every { retryNotifier.notifierType } returns NotifierType.EMAIL
+            coEvery { sentNotifier.hasValidConfig() } returns true
+            coEvery { retryNotifier.hasValidConfig() } returns true
+            coEvery { sentNotifier.sendNotification(any()) } returns true
+            coEvery { retryNotifier.sendNotification(any()) } returns true
+
+            val batteryAlert =
+                RemoteAlert.BatteryAlert(
+                    alertId = 1L,
+                    batteryPercentage = 20,
+                )
+            val recentSentLog =
+                AlertCheckLog(
+                    checkedOn = System.currentTimeMillis() - (2 * 60 * 60 * 1000),
+                    alertType = AlertType.BATTERY,
+                    isAlertSent = true,
+                    notifierType = NotifierType.TELEGRAM,
+                    stateValue = 15,
+                    configId = 1L,
+                    configBatteryPercentage = 20,
+                    configStorageMinSpaceGb = 0,
+                    configCreatedOn = System.currentTimeMillis(),
+                )
+
+            val notifierWorker =
+                spyk(
+                    ObserveDeviceHealthWorker(
+                        context = context,
+                        workerParams = workerParameters,
+                        batteryMonitor = batteryMonitor,
+                        storageMonitor = storageMonitor,
+                        repository = repository,
+                        notifiers = setOf(sentNotifier, retryNotifier),
+                        analytics = analytics,
+                    ),
+                )
+            coEvery { notifierWorker.setProgress(any()) } just Runs
+
+            coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
+            every { batteryMonitor.getBatteryLevel() } returns 15
+            every { storageMonitor.getAvailableStorageInGB() } returns 20L
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.TELEGRAM) } returns flowOf(recentSentLog)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(null)
+
+            // When
+            val result = notifierWorker.doWork()
+
+            // Then
+            assertEquals(ListenableWorker.Result.success(), result)
+            coVerify(exactly = 0) { sentNotifier.sendNotification(any()) }
+            coVerify { retryNotifier.sendNotification(batteryAlert.copy(currentBatteryLevel = 15)) }
+            coVerify {
+                repository.insertAlertCheckLog(
+                    1L,
+                    AlertType.BATTERY,
+                    15,
+                    AlertDeliveryStatus.SENT,
+                    NotifierType.EMAIL,
+                )
+            }
         }
 
     @Test
@@ -298,7 +366,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(any(), any()) } returns flowOf(null)
 
             // When
             val result = multiSenderWorker.doWork()
@@ -308,10 +376,10 @@ class ObserveDeviceHealthWorkerTest {
             coVerify { failingSender.sendNotification(batteryAlert.copy(currentBatteryLevel = 15)) }
             coVerify { successfulSender.sendNotification(batteryAlert.copy(currentBatteryLevel = 15)) }
             coVerify { analytics.logWorkFailed(NotifierType.TELEGRAM, any()) }
-            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, true, NotifierType.WEBHOOK_REST_API) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, AlertDeliveryStatus.FAILED, NotifierType.TELEGRAM) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, AlertDeliveryStatus.SENT, NotifierType.WEBHOOK_REST_API) }
         }
 
-    @Ignore("Test has incomplete mock setup - repository.insertAlertCheckLog needs proper mocking")
     @Test
     fun `doWork logs storage check but doesn't notify when threshold not met`() =
         runTest {
@@ -325,7 +393,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(storageAlert)
             every { batteryMonitor.getBatteryLevel() } returns 80
             every { storageMonitor.getAvailableStorageInGB() } returns 10L // above threshold
-            coEvery { repository.getLatestCheckForAlert(2L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(2L, NotifierType.EMAIL) } returns flowOf(null)
 
             // When
             val result = worker.doWork()
@@ -333,7 +401,7 @@ class ObserveDeviceHealthWorkerTest {
             // Then
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify(exactly = 0) { notificationSender.sendNotification(any()) }
-            coVerify(exactly = 1) { repository.insertAlertCheckLog(2L, AlertType.STORAGE, 10, false, null) }
+            coVerify(exactly = 1) { repository.insertAlertCheckLog(2L, AlertType.STORAGE, 10, AlertDeliveryStatus.NOT_TRIGGERED, null) }
         }
 
     @Test
@@ -349,7 +417,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(storageAlert)
             every { batteryMonitor.getBatteryLevel() } returns 80
             every { storageMonitor.getAvailableStorageInGB() } returns 8L // below threshold
-            coEvery { repository.getLatestCheckForAlert(2L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(2L, NotifierType.EMAIL) } returns flowOf(null)
 
             // When
             val result = worker.doWork()
@@ -363,7 +431,7 @@ class ObserveDeviceHealthWorkerTest {
                     alertId = 2L,
                     alertType = AlertType.STORAGE,
                     alertStateValue = 8,
-                    alertTriggered = true,
+                    deliveryStatus = AlertDeliveryStatus.SENT,
                     notifierType = NotifierType.EMAIL,
                 )
             }
@@ -392,8 +460,8 @@ class ObserveDeviceHealthWorkerTest {
             val statusAlert = storageAlert.copy(currentStorageGb = 42.0)
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify { notificationSender.sendNotification(statusAlert) }
-            coVerify(exactly = 0) { repository.getLatestCheckForAlert(any()) }
-            coVerify { repository.insertAlertCheckLog(2L, AlertType.STORAGE, 42, true, NotifierType.TELEGRAM) }
+            coVerify(exactly = 0) { repository.getLatestSuccessfulCheckForAlertAndNotifier(any(), any()) }
+            coVerify { repository.insertAlertCheckLog(2L, AlertType.STORAGE, 42, AlertDeliveryStatus.SENT, NotifierType.TELEGRAM) }
         }
 
     @Test
@@ -423,7 +491,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15 // Below threshold
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(alertLog)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(alertLog)
 
             // When
             val result = worker.doWork()
@@ -461,7 +529,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15 // Below threshold
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(alertLog)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(alertLog)
 
             // When
             val result = worker.doWork()
@@ -470,7 +538,7 @@ class ObserveDeviceHealthWorkerTest {
             val triggeredAlert = batteryAlert.copy(currentBatteryLevel = 15)
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify { notificationSender.sendNotification(triggeredAlert) }
-            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, true, NotifierType.EMAIL) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, AlertDeliveryStatus.SENT, NotifierType.EMAIL) }
         }
 
     @Test
@@ -561,7 +629,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15 // Below threshold
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(null)
 
             // Mock the saveAlertCheckLog method since it's referenced in the success path
             coEvery { repository.insertAlertCheckLog(any(), any(), any(), any(), any()) } returns Unit
@@ -574,7 +642,7 @@ class ObserveDeviceHealthWorkerTest {
         }
 
     @Test
-    fun `sendNotification logs work failed when notification fails`() =
+    fun `sendNotification records failed log and logs work failed when notification throws`() =
         runTest {
             // Given
             val batteryAlert =
@@ -586,7 +654,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15 // Below threshold
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(1L) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(null)
 
             // Make the notification fail
             val exception = RuntimeException("Notification failed")
@@ -596,7 +664,37 @@ class ObserveDeviceHealthWorkerTest {
             worker.doWork()
 
             // Then
-            coVerify { analytics.logWorkFailed(NotifierType.EMAIL, any()) }
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, AlertDeliveryStatus.FAILED, NotifierType.EMAIL) }
+            coVerify { analytics.logWorkFailed(NotifierType.EMAIL, exception) }
+            coVerify(exactly = 0) { analytics.logAlertSent(any(), any()) }
+        }
+
+    @Test
+    fun `sendNotification records failed log and skips alert sent analytics when sender returns false`() =
+        runTest {
+            // Given
+            val batteryAlert =
+                RemoteAlert.BatteryAlert(
+                    alertId = 1L,
+                    batteryPercentage = 20,
+                )
+
+            coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
+            every { batteryMonitor.getBatteryLevel() } returns 15 // Below threshold
+            every { storageMonitor.getAvailableStorageInGB() } returns 20L
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(1L, NotifierType.EMAIL) } returns flowOf(null)
+
+            // Sender reports failure without throwing (e.g. HTTP 4xx/5xx response)
+            coEvery { notificationSender.sendNotification(any()) } returns false
+
+            // When
+            val result = worker.doWork()
+
+            // Then
+            assertEquals(ListenableWorker.Result.success(), result)
+            coVerify { repository.insertAlertCheckLog(1L, AlertType.BATTERY, 15, AlertDeliveryStatus.FAILED, NotifierType.EMAIL) }
+            coVerify { analytics.logWorkFailed(NotifierType.EMAIL, null) }
+            coVerify(exactly = 0) { analytics.logAlertSent(any(), any()) }
         }
 
     @Test
@@ -617,7 +715,7 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert, storageAlert)
             every { batteryMonitor.getBatteryLevel() } returns 80
             every { storageMonitor.getAvailableStorageInGB() } returns 20L
-            coEvery { repository.getLatestCheckForAlert(any()) } returns flowOf(null)
+            coEvery { repository.getLatestSuccessfulCheckForAlertAndNotifier(any(), any()) } returns flowOf(null)
 
             // When
             worker.doWork()

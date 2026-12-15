@@ -14,6 +14,8 @@ data class AlertCheckLog(
     val configBatteryPercentage: Int,
     val configStorageMinSpaceGb: Int,
     val configCreatedOn: Long,
+    val deliveryStatus: AlertDeliveryStatus =
+        if (isAlertSent) AlertDeliveryStatus.SENT else AlertDeliveryStatus.NOT_TRIGGERED,
 )
 
 fun AlertCheckLogEntity.toAlertCheckLog(): AlertCheckLog =
@@ -27,6 +29,7 @@ fun AlertCheckLogEntity.toAlertCheckLog(): AlertCheckLog =
         configBatteryPercentage = 0,
         configStorageMinSpaceGb = 0,
         configCreatedOn = 0,
+        deliveryStatus = deliveryStatus,
     )
 
 fun AlertLogWithConfig.toAlertCheckLog(): AlertCheckLog =
@@ -40,4 +43,5 @@ fun AlertLogWithConfig.toAlertCheckLog(): AlertCheckLog =
         configBatteryPercentage = config.batteryPercentage,
         configStorageMinSpaceGb = config.storageMinSpaceGb,
         configCreatedOn = config.createdOn,
+        deliveryStatus = log.deliveryStatus,
     )

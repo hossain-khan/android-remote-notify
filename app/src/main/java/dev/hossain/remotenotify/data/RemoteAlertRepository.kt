@@ -5,6 +5,7 @@ import dev.hossain.remotenotify.db.AlertCheckLogEntity
 import dev.hossain.remotenotify.db.AlertConfigDao
 import dev.hossain.remotenotify.db.AlertConfigEntity
 import dev.hossain.remotenotify.model.AlertCheckLog
+import dev.hossain.remotenotify.model.AlertDeliveryStatus
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.model.RemoteAlert
 import dev.hossain.remotenotify.model.toAlertCheckLog
@@ -47,11 +48,20 @@ interface RemoteAlertRepository {
         alertId: Long,
         alertType: AlertType,
         alertStateValue: Int,
-        alertTriggered: Boolean,
+        deliveryStatus: AlertDeliveryStatus,
         notifierType: NotifierType?,
     )
 
     fun getLatestCheckForAlert(alertId: Long): Flow<AlertCheckLog?>
+
+    /**
+     * Returns the most recent check log for [alertId] and [notifierType] where the alert was
+     * successfully sent.
+     */
+    fun getLatestSuccessfulCheckForAlertAndNotifier(
+        alertId: Long,
+        notifierType: NotifierType,
+    ): Flow<AlertCheckLog?>
 
     fun getLatestCheckLog(): Flow<AlertCheckLog?>
 
@@ -102,17 +112,18 @@ class RemoteAlertRepositoryImpl
             alertId: Long,
             alertType: AlertType,
             alertStateValue: Int,
-            alertTriggered: Boolean,
+            deliveryStatus: AlertDeliveryStatus,
             notifierType: NotifierType?,
         ) {
-            Timber.d("Inserting alert check log for alertId=$alertId, type=$alertType, triggered=$alertTriggered")
+            Timber.d("Inserting alert check log for alertId=$alertId, type=$alertType, status=$deliveryStatus")
             alertCheckLogDao.insert(
                 AlertCheckLogEntity(
                     alertConfigId = alertId,
                     alertType = alertType,
                     alertStateValue = alertStateValue,
-                    alertTriggered = alertTriggered,
+                    alertTriggered = deliveryStatus == AlertDeliveryStatus.SENT,
                     notifierType = notifierType,
+                    deliveryStatus = deliveryStatus,
                 ),
             )
         }
@@ -120,6 +131,14 @@ class RemoteAlertRepositoryImpl
         override fun getLatestCheckForAlert(alertId: Long): Flow<AlertCheckLog?> =
             alertCheckLogDao
                 .getLatestCheckForAlert(alertId)
+                .map { it?.toAlertCheckLog() }
+
+        override fun getLatestSuccessfulCheckForAlertAndNotifier(
+            alertId: Long,
+            notifierType: NotifierType,
+        ): Flow<AlertCheckLog?> =
+            alertCheckLogDao
+                .getLatestSuccessfulCheckForAlertAndNotifier(alertId, notifierType)
                 .map { it?.toAlertCheckLog() }
 
         override fun getLatestCheckLog(): Flow<AlertCheckLog?> =
