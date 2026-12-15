@@ -29,6 +29,22 @@ interface AlertCheckLogDao {
     )
     fun getLatestCheckForAlert(alertConfigId: Long): Flow<AlertCheckLogEntity?>
 
+    /**
+     * Returns the most recent check log for the given alert where the notification was successfully sent.
+     *
+     * This is used to suppress duplicate threshold alerts without being affected by more recent
+     * failed delivery attempts or non-triggered checks.
+     */
+    @Query(
+        """
+        SELECT * FROM alert_check_log
+        WHERE alert_config_id = :alertConfigId AND is_alert_triggered = 1
+        ORDER BY checked_at DESC
+        LIMIT 1
+    """,
+    )
+    fun getLatestSuccessfulCheckForAlert(alertConfigId: Long): Flow<AlertCheckLogEntity?>
+
     @Query(
         """
         SELECT * FROM alert_check_log 

@@ -53,6 +53,11 @@ interface RemoteAlertRepository {
 
     fun getLatestCheckForAlert(alertId: Long): Flow<AlertCheckLog?>
 
+    /**
+     * Returns the most recent check log for [alertId] where the alert was successfully sent.
+     */
+    fun getLatestSuccessfulCheckForAlert(alertId: Long): Flow<AlertCheckLog?>
+
     fun getLatestCheckLog(): Flow<AlertCheckLog?>
 
     fun getAllAlertCheckLogs(): Flow<List<AlertCheckLog>>
@@ -120,6 +125,11 @@ class RemoteAlertRepositoryImpl
         override fun getLatestCheckForAlert(alertId: Long): Flow<AlertCheckLog?> =
             alertCheckLogDao
                 .getLatestCheckForAlert(alertId)
+                .map { it?.toAlertCheckLog() }
+
+        override fun getLatestSuccessfulCheckForAlert(alertId: Long): Flow<AlertCheckLog?> =
+            alertCheckLogDao
+                .getLatestSuccessfulCheckForAlert(alertId)
                 .map { it?.toAlertCheckLog() }
 
         override fun getLatestCheckLog(): Flow<AlertCheckLog?> =

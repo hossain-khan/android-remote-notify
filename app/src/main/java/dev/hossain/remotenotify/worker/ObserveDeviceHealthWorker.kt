@@ -14,6 +14,7 @@ import dev.hossain.remotenotify.monitor.BatteryMonitor
 import dev.hossain.remotenotify.monitor.StorageMonitor
 import dev.hossain.remotenotify.notifier.NotificationSender
 import dev.hossain.remotenotify.notifier.NotifierType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
@@ -100,6 +101,8 @@ class ObserveDeviceHealthWorker(
             analytics.logWorkSuccess()
 
             return Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(WORKER_LOG_TAG).e(e, "Failed to observe device health")
 
@@ -111,11 +114,13 @@ class ObserveDeviceHealthWorker(
     }
 
     private suspend fun wasThresholdAlertSentRecently(userConfiguredAlert: RemoteAlert): Boolean {
-        val lastAlertLog: AlertCheckLog? = repository.getLatestCheckForAlert(userConfiguredAlert.alertId).first()
+        // Only consider successful deliveries so a later failed attempt does not re-enable duplicate alerts.
+        val lastSuccessfulAlertLog: AlertCheckLog? =
+            repository.getLatestSuccessfulCheckForAlert(userConfiguredAlert.alertId).first()
 
-        // Skip if last alert was triggered within 24 hours
-        if (lastAlertLog?.isAlertSent == true) {
-            val hoursSinceLastAlert = (System.currentTimeMillis() - lastAlertLog.checkedOn) / (1000 * 60 * 60)
+        // Skip if last successful alert was sent within 24 hours
+        if (lastSuccessfulAlertLog?.isAlertSent == true) {
+            val hoursSinceLastAlert = (System.currentTimeMillis() - lastSuccessfulAlertLog.checkedOn) / (1000 * 60 * 60)
             if (hoursSinceLastAlert < 24) {
                 // NOTE: This is to avoid spamming threshold notifications.
                 // Periodic alerts intentionally send once per configured worker interval.
@@ -191,23 +196,34 @@ class ObserveDeviceHealthWorker(
 
                     Timber.tag(WORKER_LOG_TAG).d("Sending alert - Configured: $remoteAlert, Triggered: $triggeredRemoteAlert")
 
-                    kotlin
-                        .runCatching { notifier.sendNotification(triggeredRemoteAlert) }
-                        .onFailure { error: Throwable ->
-                            Timber.tag(WORKER_LOG_TAG).e(error)
-
-                            // Log when alert is failed to send
-                            analytics.logWorkFailed(notifier.notifierType, error)
-                        }.onSuccess {
-                            saveAlertCheckLog(remoteAlert.alertId, alertType, stateValue, true, notifier.notifierType)
-                            Timber.tag(WORKER_LOG_TAG).d("Notifier status: $it")
-
-                            // Log when alert is successfully sent
-                            analytics.logAlertSent(alertType, notifier.notifierType)
+                    val deliveryResult: kotlin.Result<Boolean> =
+                        try {
+                            kotlin.Result.success(notifier.sendNotification(triggeredRemoteAlert))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            kotlin.Result.failure(e)
                         }
+
+                    if (deliveryResult.getOrNull() == true) {
+                        saveAlertCheckLog(remoteAlert.alertId, alertType, stateValue, true, notifier.notifierType)
+                        Timber.tag(WORKER_LOG_TAG).d("Notification delivered with ${notifier.notifierType}")
+
+                        // Log when alert is successfully sent
+                        analytics.logAlertSent(alertType, notifier.notifierType)
+                    } else {
+                        val deliveryError = deliveryResult.exceptionOrNull()
+                        Timber.tag(WORKER_LOG_TAG).w(deliveryError, "Failed to send notification with ${notifier.notifierType}")
+
+                        // Record the failed attempt without marking the alert as sent
+                        saveAlertCheckLog(remoteAlert.alertId, alertType, stateValue, false, notifier.notifierType)
+                        analytics.logWorkFailed(notifier.notifierType, deliveryError)
+                    }
 
                     // Add some delay to avoid spamming the notification
                     delay(10_000)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Timber.tag(WORKER_LOG_TAG).e(e, "Failed to send notification with ${notifier.notifierType}")
                     analytics.logWorkFailed(notifier.notifierType, e)

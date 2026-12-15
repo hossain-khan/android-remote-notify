@@ -2,14 +2,19 @@ package dev.hossain.remotenotify.data
 
 import com.google.common.truth.Truth.assertThat
 import dev.hossain.remotenotify.db.AlertCheckLogDao
+import dev.hossain.remotenotify.db.AlertCheckLogEntity
 import dev.hossain.remotenotify.db.AlertConfigDao
 import dev.hossain.remotenotify.db.AlertConfigEntity
 import dev.hossain.remotenotify.model.AlertType
 import dev.hossain.remotenotify.model.RemoteAlert
+import dev.hossain.remotenotify.notifier.NotifierType
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -91,6 +96,46 @@ class RemoteAlertRepositoryImplTest {
 
             // Then
             assertThat(result).isEqualTo(0)
+        }
+
+    @Test
+    fun `getLatestSuccessfulCheckForAlert should map entity from dao`() =
+        runTest {
+            // Given
+            val entity =
+                AlertCheckLogEntity(
+                    id = 10L,
+                    alertConfigId = 1L,
+                    checkedAt = 1_000L,
+                    alertStateValue = 15,
+                    alertTriggered = true,
+                    alertType = AlertType.BATTERY,
+                    notifierType = NotifierType.EMAIL,
+                )
+            every { mockAlertCheckLogDao.getLatestSuccessfulCheckForAlert(1L) } returns flowOf(entity)
+
+            // When
+            val result = repository.getLatestSuccessfulCheckForAlert(1L).first()
+
+            // Then
+            assertThat(result).isNotNull()
+            assertThat(result?.checkedOn).isEqualTo(1_000L)
+            assertThat(result?.isAlertSent).isTrue()
+            assertThat(result?.notifierType).isEqualTo(NotifierType.EMAIL)
+            assertThat(result?.stateValue).isEqualTo(15)
+        }
+
+    @Test
+    fun `getLatestSuccessfulCheckForAlert should return null when none found`() =
+        runTest {
+            // Given
+            every { mockAlertCheckLogDao.getLatestSuccessfulCheckForAlert(999L) } returns flowOf(null)
+
+            // When
+            val result = repository.getLatestSuccessfulCheckForAlert(999L).first()
+
+            // Then
+            assertThat(result).isNull()
         }
 
     @Test
