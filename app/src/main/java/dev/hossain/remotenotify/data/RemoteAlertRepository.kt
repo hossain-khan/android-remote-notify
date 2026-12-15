@@ -18,6 +18,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import timber.log.Timber
+import java.util.concurrent.TimeUnit
 
 interface RemoteAlertRepository {
     suspend fun saveRemoteAlert(remoteAlert: RemoteAlert)
@@ -54,6 +55,12 @@ interface RemoteAlertRepository {
 
     /** Deletes every alert check log. Intended for developer/diagnostic tooling. */
     suspend fun clearAlertCheckLogs()
+
+    /**
+     * Seeds diverse sample alert check logs across all delivery statuses and alert/notifier types.
+     * Intended for developer/diagnostic tooling. Returns the number of inserted records.
+     */
+    suspend fun seedSampleAlertCheckLogs(): Int
 
     fun getCheckLogCount(): Flow<Int>
 
@@ -140,6 +147,138 @@ class RemoteAlertRepositoryImpl
         override suspend fun clearAlertCheckLogs() {
             Timber.i("Clearing all alert check logs")
             alertCheckLogDao.deleteAllCheckLogs()
+        }
+
+        override suspend fun seedSampleAlertCheckLogs(): Int {
+            Timber.i("Seeding sample alert check logs for testing")
+            val batteryAlert =
+                getAllRemoteAlert().filterIsInstance<RemoteAlert.BatteryAlert>().firstOrNull()
+                    ?: run {
+                        saveRemoteAlert(RemoteAlert.BatteryAlert(batteryPercentage = 20))
+                        getAllRemoteAlert().filterIsInstance<RemoteAlert.BatteryAlert>().first()
+                    }
+            val storageAlert =
+                getAllRemoteAlert().filterIsInstance<RemoteAlert.StorageAlert>().firstOrNull()
+                    ?: run {
+                        saveRemoteAlert(RemoteAlert.StorageAlert(storageMinSpaceGb = 10))
+                        getAllRemoteAlert().filterIsInstance<RemoteAlert.StorageAlert>().first()
+                    }
+
+            val now = System.currentTimeMillis()
+            val sampleLogs =
+                listOf(
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.MINUTES.toMillis(15),
+                        alertStateValue = 82,
+                        alertTriggered = false,
+                        alertType = AlertType.BATTERY,
+                        notifierType = null,
+                        deliveryStatus = AlertDeliveryStatus.NOT_TRIGGERED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = storageAlert.alertId,
+                        checkedAt = now - TimeUnit.MINUTES.toMillis(45),
+                        alertStateValue = 64,
+                        alertTriggered = false,
+                        alertType = AlertType.STORAGE,
+                        notifierType = null,
+                        deliveryStatus = AlertDeliveryStatus.NOT_TRIGGERED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.HOURS.toMillis(2),
+                        alertStateValue = 14,
+                        alertTriggered = true,
+                        alertType = AlertType.BATTERY,
+                        notifierType = NotifierType.EMAIL,
+                        deliveryStatus = AlertDeliveryStatus.SENT,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = storageAlert.alertId,
+                        checkedAt = now - TimeUnit.HOURS.toMillis(5),
+                        alertStateValue = 6,
+                        alertTriggered = true,
+                        alertType = AlertType.STORAGE,
+                        notifierType = NotifierType.WEBHOOK_SLACK_WORKFLOW,
+                        deliveryStatus = AlertDeliveryStatus.SENT,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.HOURS.toMillis(9),
+                        alertStateValue = 18,
+                        alertTriggered = false,
+                        alertType = AlertType.BATTERY,
+                        notifierType = NotifierType.TWILIO,
+                        deliveryStatus = AlertDeliveryStatus.FAILED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = storageAlert.alertId,
+                        checkedAt = now - TimeUnit.HOURS.toMillis(14),
+                        alertStateValue = 8,
+                        alertTriggered = false,
+                        alertType = AlertType.STORAGE,
+                        notifierType = NotifierType.WEBHOOK_REST_API,
+                        deliveryStatus = AlertDeliveryStatus.FAILED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.DAYS.toMillis(1),
+                        alertStateValue = 16,
+                        alertTriggered = false,
+                        alertType = AlertType.BATTERY,
+                        notifierType = NotifierType.EMAIL,
+                        deliveryStatus = AlertDeliveryStatus.SKIPPED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.DAYS.toMillis(2),
+                        alertStateValue = 12,
+                        alertTriggered = true,
+                        alertType = AlertType.BATTERY,
+                        notifierType = NotifierType.TELEGRAM,
+                        deliveryStatus = AlertDeliveryStatus.SENT,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = storageAlert.alertId,
+                        checkedAt = now - TimeUnit.DAYS.toMillis(3),
+                        alertStateValue = 4,
+                        alertTriggered = true,
+                        alertType = AlertType.STORAGE,
+                        notifierType = NotifierType.WEBHOOK_DISCORD,
+                        deliveryStatus = AlertDeliveryStatus.SENT,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.DAYS.toMillis(5),
+                        alertStateValue = 11,
+                        alertTriggered = false,
+                        alertType = AlertType.BATTERY,
+                        notifierType = NotifierType.WEBHOOK_SLACK_WORKFLOW,
+                        deliveryStatus = AlertDeliveryStatus.UNCONFIRMED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = storageAlert.alertId,
+                        checkedAt = now - TimeUnit.DAYS.toMillis(7),
+                        alertStateValue = 7,
+                        alertTriggered = false,
+                        alertType = AlertType.STORAGE,
+                        notifierType = NotifierType.TELEGRAM,
+                        deliveryStatus = AlertDeliveryStatus.UNCONFIRMED,
+                    ),
+                    AlertCheckLogEntity(
+                        alertConfigId = batteryAlert.alertId,
+                        checkedAt = now - TimeUnit.DAYS.toMillis(10),
+                        alertStateValue = 55,
+                        alertTriggered = false,
+                        alertType = AlertType.BATTERY,
+                        notifierType = null,
+                        deliveryStatus = AlertDeliveryStatus.NOT_TRIGGERED,
+                    ),
+                )
+
+            sampleLogs.forEach { log -> alertCheckLogDao.insert(log) }
+            return sampleLogs.size
         }
 
         override fun getCheckLogCount(): Flow<Int> = alertCheckLogDao.getCheckLogCount()

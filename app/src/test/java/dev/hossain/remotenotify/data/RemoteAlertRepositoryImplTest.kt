@@ -309,4 +309,75 @@ class RemoteAlertRepositoryImplTest {
             assertThat(storageAlert.alertId).isEqualTo(2L)
             assertThat(storageAlert.storageMinSpaceGb).isEqualTo(5)
         }
+
+    @Test
+    fun `seedSampleAlertCheckLogs inserts diverse records using existing alerts`() =
+        runTest {
+            // Given
+            val existingAlerts =
+                listOf(
+                    AlertConfigEntity(
+                        id = 10L,
+                        type = AlertType.BATTERY,
+                        batteryPercentage = 20,
+                        storageMinSpaceGb = 0,
+                    ),
+                    AlertConfigEntity(
+                        id = 20L,
+                        type = AlertType.STORAGE,
+                        batteryPercentage = 0,
+                        storageMinSpaceGb = 10,
+                    ),
+                )
+            val insertedLogs = mutableListOf<AlertCheckLogEntity>()
+            coEvery { mockAlertConfigDao.getAll() } returns existingAlerts
+            coEvery { mockAlertCheckLogDao.insert(capture(insertedLogs)) } returns Unit
+
+            // When
+            val count = repository.seedSampleAlertCheckLogs()
+
+            // Then
+            assertThat(count).isEqualTo(12)
+            assertThat(insertedLogs).hasSize(12)
+            assertThat(insertedLogs.map { it.deliveryStatus }.toSet())
+                .containsExactlyElementsIn(AlertDeliveryStatus.entries)
+            assertThat(insertedLogs.map { it.alertType }.toSet())
+                .containsExactly(AlertType.BATTERY, AlertType.STORAGE)
+            assertThat(insertedLogs.map { it.checkedAt }.toSet()).hasSize(12)
+        }
+
+    @Test
+    fun `seedSampleAlertCheckLogs creates default alerts when none exist`() =
+        runTest {
+            // Given
+            val fallbackAlerts =
+                listOf(
+                    AlertConfigEntity(
+                        id = 1L,
+                        type = AlertType.BATTERY,
+                        batteryPercentage = 20,
+                        storageMinSpaceGb = 0,
+                    ),
+                    AlertConfigEntity(
+                        id = 2L,
+                        type = AlertType.STORAGE,
+                        batteryPercentage = 0,
+                        storageMinSpaceGb = 10,
+                    ),
+                )
+            val insertedConfigs = mutableListOf<AlertConfigEntity>()
+            val insertedLogs = mutableListOf<AlertCheckLogEntity>()
+            coEvery { mockAlertConfigDao.getAll() } returnsMany
+                listOf(emptyList(), listOf(fallbackAlerts[0]), listOf(fallbackAlerts[0]), fallbackAlerts)
+            coEvery { mockAlertConfigDao.insert(capture(insertedConfigs)) } returns Unit
+            coEvery { mockAlertCheckLogDao.insert(capture(insertedLogs)) } returns Unit
+
+            // When
+            val count = repository.seedSampleAlertCheckLogs()
+
+            // Then
+            assertThat(count).isEqualTo(12)
+            assertThat(insertedConfigs).hasSize(2)
+            assertThat(insertedLogs).hasSize(12)
+        }
 }
