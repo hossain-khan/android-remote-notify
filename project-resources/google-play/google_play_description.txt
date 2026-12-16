@@ -1,5 +1,5 @@
 ================================================================================
-GOOGLE PLAY STORE LISTING — REMOTE NOTIFY (v1.26)
+GOOGLE PLAY STORE LISTING — REMOTE NOTIFY (v1.27)
 ================================================================================
 
 [APP TITLE] (Max 30 chars)
