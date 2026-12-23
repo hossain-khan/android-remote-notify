@@ -11,6 +11,15 @@
 
 -----------------------------------------------------------------------------
 
+## Release v1.28
+- 📚 Updated all core dependencies to latest stable releases: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, Circuit 0.40.0, Metro 1.6.1, Compose BOM 2026.12.00, Firebase BOM 35.3.0, Room 2.8.5, WorkManager 2.12.0, and OkHttp 5.5.1.
+- 🎨 Migrated to the latest Material 3 and Compose APIs for bottom sheets, sliders, list items, secure password inputs, and clipboard support.
+- 🐞 Fixed a startup crash in Circuit 0.40 navigation saver initialization.
+- ⚙️ Updated compile SDK to 37.1 and improved compatibility with Kotlin 2.5, MockK 1.14.13, and Robolectric 4.18.1.
+- 🧹 Cleared compiler warnings and verified all primary user flows on a Pixel 10 emulator.
+
+Full changelog: https://github.com/hossain-khan/android-remote-notify/releases/tag/v1.28
+
 ## Release v1.27
 - 🎨 Refined Material 3 UI/UX across the entire app:
   - **Logs History:** Added tonal card separation, status pill badges, expand/collapse chevrons, quick inline filter chips (`Triggered Only`, `Battery`, `Storage`), and improved filter bottom sheet alignment and touch targets.
