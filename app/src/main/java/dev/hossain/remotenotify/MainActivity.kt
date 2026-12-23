@@ -36,14 +36,13 @@ class MainActivity
 
             setContent {
                 ComposeAppTheme {
-                    // See https://slackhq.github.io/circuit/navigation/
-                    val backStack = rememberSaveableBackStack(root = AlertsListScreen)
-                    val navigator = rememberCircuitNavigator(backStack)
-
                     // See https://slackhq.github.io/circuit/circuit-content/
                     CircuitCompositionLocals(circuit) {
-                        // See https://slackhq.github.io/circuit/shared-elements/
+                        // See https://slackhq.github.io/circuit/navigation/
+                        val backStack = rememberSaveableBackStack(root = AlertsListScreen)
+                        val navigator = rememberCircuitNavigator(backStack)
 
+                        // See https://slackhq.github.io/circuit/shared-elements/
                         ContentWithOverlays {
                             NavigableCircuitContent(
                                 navigator = navigator,
