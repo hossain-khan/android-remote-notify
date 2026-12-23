@@ -1,8 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:width="512dp"
     android:height="512dp"
     android:viewportWidth="512"
-    android:viewportHeight="512">
+    android:viewportHeight="512"
+    tools:ignore="VectorRaster">
   <path
       android:fillColor="#FF000000"
       android:pathData="M298.67,25.6L256,25.6C251.28,25.6 247.47,29.41 247.47,34.13C247.47,38.85 251.28,42.67 256,42.67L298.67,42.67C303.39,42.67 307.2,38.85 307.2,34.13C307.2,29.41 303.39,25.6 298.67,25.6Z"
