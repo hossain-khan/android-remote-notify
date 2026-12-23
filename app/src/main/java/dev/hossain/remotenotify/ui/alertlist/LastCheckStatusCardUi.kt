@@ -135,7 +135,7 @@ internal fun LastCheckStatusCardUi(
                             }
 
                             AlertDeliveryStatus.SKIPPED, AlertDeliveryStatus.NOT_TRIGGERED -> {
-                                Unit
+                                // No status text is shown for skipped or non-triggered checks.
                             }
                         }
                     }

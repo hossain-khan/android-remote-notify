@@ -1,55 +1,55 @@
 [versions]
-activityCompose = "1.13.0"
+activityCompose = "1.13.1"
 
 # Adaptive library to create adaptive UIs
 # https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive
-adaptiveAndroid = "1.2.0"
+adaptiveAndroid = "1.3.0"
 
 # Android Studio version and AGP version compatibility
 # https://developer.android.com/studio/releases#android_gradle_plugin_and_android_studio_compatibility
-agp = "9.3.0"
+agp = "9.5.3"
 
 # Metro - A multiplatform dependency injection framework for Kotlin
 # https://zacsweers.github.io/metro/
-metro = "1.3.2"
+metro = "1.6.1"
 
 # https://github.com/slackhq/circuit/releases
-circuit = "0.34.0"
-composeBom = "2026.06.01"
-composeLintChecks = "1.5.3"
-composeMaterial3 = "1.4.0"
-composeHighlight = "0.41.1"
-coreKtx = "1.19.0"
+circuit = "0.40.0"
+composeBom = "2026.12.00"
+composeLintChecks = "1.6.1"
+composeMaterial3 = "1.5.0"
+composeHighlight = "0.42.0"
+coreKtx = "1.20.0"
 coroutinesTest = "1.11.0"
 
-dataStore = "1.2.1"
+dataStore = "1.3.0"
 
 # API result type for modeling network API responses.
 # https://github.com/slackhq/EitherNet
 eithernet = "2.0.0"
 espressoCore = "3.7.0"
-firebaseBom = "34.16.0"
+firebaseBom = "35.3.0"
 
 # https://developer.android.com/develop/ui/compose/text/fonts
-googleFonts = "1.11.4"
+googleFonts = "1.13.1"
 
 googlePlayReview = "2.0.2"
 
 # Google Services plugin
 # https://developers.google.com/android/guides/google-services-plugin
-googleServices = "4.5.0"
+googleServices = "4.6.0"
 
 # Firebase Crashlytics plugin
 # https://firebase.google.com/docs/crashlytics/get-started?platform=android#add-sdk
-firebaseCrashlytics = "3.0.7"
+firebaseCrashlytics = "3.0.8"
 
 # Robolectric for Android testing
 # https://robolectric.org/
-robolectric = "4.16.1"
+robolectric = "4.18.1"
 
 # Kover - Kotlin code coverage
 # https://github.com/Kotlin/kotlinx-kover
-koverPlugin = "0.9.9"
+koverPlugin = "0.9.11"
 
 # Fluent assertions for Java and Android
 # https://truth.dev/ | https://github.com/google/truth
@@ -61,26 +61,26 @@ junitKtx = "1.3.0"
 # https://developer.android.com/jetpack/androidx/releases/test
 junitVersion = "1.3.0"
 
-kotlin = "2.3.20"
+kotlin = "2.5.0"
 
 # MockK mocking library for Kotlin
 # https://mockk.io
-mockk = "1.14.11"
+mockk = "1.14.13"
 
 # Kotlin linter with built-in formatter
 # https://github.com/jeremymailen/kotlinter-gradle
 # https://github.com/pinterest/ktlint
-kotlinter = "5.6.0"
+kotlinter = "6.0.0"
 
-kotlinxSerializationJson = "1.11.0"
-kotlinxSerializationProperties = "1.11.0"
+kotlinxSerializationJson = "1.13.0"
+kotlinxSerializationProperties = "1.13.0"
 
 # Kotlin Symbol Processing API
 # https://kotlinlang.org/docs/ksp-overview.html
 # https://github.com/google/ksp/releases
-ksp = "2.3.10"
+ksp = "2.3.16"
 
-lifecycleRuntimeKtx = "2.11.0"
+lifecycleRuntimeKtx = "2.11.1"
 
 # A modern JSON library for Kotlin and Java.
 # https://github.com/square/moshi
@@ -88,16 +88,16 @@ moshi = "1.15.2"
 
 # Navigation for Jetpack Compose
 # https://developer.android.com/develop/ui/compose/navigation
-navigationCompose = "2.9.8"
+navigationCompose = "2.10.2"
 
 # Http client for Android
 # https://square.github.io/okhttp/
-okhttp = "5.4.0"
+okhttp = "5.5.1"
 retrofit = "3.0.0"
 
 # Room Database
 # https://developer.android.com/training/data-storage/room
-roomDb = "2.8.4"
+roomDb = "2.8.5"
 
 testCore = "1.7.0"
 
@@ -105,7 +105,7 @@ testCore = "1.7.0"
 timber = "5.0.1"
 
 # https://developer.android.com/jetpack/androidx/releases/work
-workManager = "2.11.2"
+workManager = "2.12.0"
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }

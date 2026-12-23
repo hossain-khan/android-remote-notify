@@ -25,7 +25,7 @@
 ## Technology Stack & Architecture
 
 ### Core Technologies
-- **Language**: Kotlin 2.3.20 with Java 17 compatibility
+- **Language**: Kotlin 2.5.0 with Java 17 compatibility
 - **UI Framework**: Jetpack Compose with Material3 design system
 - **Minimum SDK**: 30 (Android 11)
 - **Target SDK**: 37 (Android 17)
@@ -33,10 +33,10 @@
 ### Architecture Components
 - **Navigation & State Management**: [Slack Circuit](https://slackhq.github.io/circuit/) - Compose-driven architecture
 - **Dependency Injection**: [Metro](https://zacsweers.github.io/metro/) - Kotlin-first dependency injection framework
-- **Database**: Room 2.8.4 with SQLite backend
-- **Networking**: Retrofit 3.0.0 + OkHttp 5.3.2 + Moshi 1.15.2
-- **Background Processing**: WorkManager 2.11.2 for periodic health checks
-- **Data Storage**: DataStore 1.2.1 for preferences and configuration
+- **Database**: Room 2.8.5 with SQLite backend
+- **Networking**: Retrofit 3.0.0 + OkHttp 5.5.1 + Moshi 1.15.2
+- **Background Processing**: WorkManager 2.12.0 for periodic health checks
+- **Data Storage**: DataStore 1.3.0 for preferences and configuration
 - **Asynchronous Operations**: Kotlin Coroutines with Flow for reactive streams
 
 ### Supporting Libraries

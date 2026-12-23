@@ -47,8 +47,8 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.PopResult
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelablePopResult
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.highlight.ui.HighlightThemeProvider
 import dev.hossain.highlight.ui.SyntaxHighlightedCode
@@ -81,7 +81,7 @@ import timber.log.Timber
 @Parcelize
 data class ConfigureNotificationMediumScreen constructor(
     val notifierType: NotifierType,
-) : Screen {
+) : ParcelableScreen {
     data class State(
         val notifierType: NotifierType,
         val isConfigured: Boolean,
@@ -111,7 +111,7 @@ data class ConfigureNotificationMediumScreen constructor(
     }
 
     @Parcelize
-    sealed class ConfigurationResult : PopResult {
+    sealed class ConfigurationResult : ParcelablePopResult {
         @Parcelize
         data class Configured(
             val notifierType: NotifierType,

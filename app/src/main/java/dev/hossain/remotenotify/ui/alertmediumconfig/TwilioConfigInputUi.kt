@@ -79,7 +79,7 @@ internal fun TwilioConfigInputUi(
             trailingIcon =
                 if (!config?.accountSid.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(accountSid = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(accountSid = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear Account SID",
@@ -115,7 +115,7 @@ internal fun TwilioConfigInputUi(
             trailingIcon =
                 if (!config?.authToken.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(authToken = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(authToken = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear Auth Token",
@@ -151,7 +151,7 @@ internal fun TwilioConfigInputUi(
             trailingIcon =
                 if (!config?.fromPhone.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(fromPhone = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(fromPhone = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear From Phone Number",
@@ -187,7 +187,7 @@ internal fun TwilioConfigInputUi(
             trailingIcon =
                 if (!config?.toPhone.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(toPhone = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(toPhone = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear To Phone Number",

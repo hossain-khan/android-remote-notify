@@ -34,7 +34,7 @@ internal fun BatteryOptimizationCard(
             ),
     ) {
         ListItem(
-            headlineContent = {
+            content = {
                 Text(
                     "Reliable Checks",
                     style = MaterialTheme.typography.titleMedium,

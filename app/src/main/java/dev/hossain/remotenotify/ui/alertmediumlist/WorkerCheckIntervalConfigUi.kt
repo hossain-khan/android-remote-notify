@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,13 +110,22 @@ internal fun WorkerConfigCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
+            val intervalRange = alertCheckIntervalRangeStart..alertCheckIntervalRangeEnd
+            val intervalSliderState =
+                remember(intervalRange) {
+                    SliderState(
+                        value = intervalSliderValue,
+                        trackRange = intervalRange,
+                    )
+                }
+            intervalSliderState.value = intervalSliderValue
             Slider(
-                value = intervalSliderValue,
+                state = intervalSliderState,
                 onValueChange = { intervalValue: Float ->
+                    intervalSliderState.value = intervalValue
                     intervalSliderValue = intervalValue // Update UI immediately
                     state.eventSink(NotificationMediumListScreen.Event.OnWorkerIntervalUpdated(intervalValue.toLong()))
                 },
-                valueRange = alertCheckIntervalRangeStart..alertCheckIntervalRangeEnd,
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     SliderDefaults.colors(

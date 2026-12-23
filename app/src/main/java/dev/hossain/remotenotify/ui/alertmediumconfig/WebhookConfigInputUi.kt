@@ -90,7 +90,7 @@ internal fun WebhookConfigInputUi(
             trailingIcon =
                 if (!config?.url.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(url = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(url = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear webhook URL",
