@@ -54,12 +54,12 @@ import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.slack.circuit.codegen.annotations.CircuitInject
-import com.slack.circuit.foundation.rememberAnsweringNavigator
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.rememberAnsweringNavigator
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.remotenotify.R
 import dev.hossain.remotenotify.analytics.Analytics
@@ -89,7 +89,7 @@ import timber.log.Timber
  * This also allows user to configure worker interval using [WorkerConfigCard].
  */
 @Parcelize
-data object NotificationMediumListScreen : Screen {
+data object NotificationMediumListScreen : ParcelableScreen {
     /**
      * Represents the state of the [NotificationMediumListScreen].
      */
@@ -445,7 +445,7 @@ private fun NotifierCard(
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = {
+            content = {
                 Text(
                     text = notifier.name,
                     style = MaterialTheme.typography.titleMedium,

@@ -29,12 +29,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +63,7 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.remotenotify.R
 import dev.hossain.remotenotify.analytics.Analytics
@@ -88,7 +90,7 @@ import timber.log.Timber
 @Parcelize
 data class AddNewRemoteAlertScreen(
     val alertId: Long? = null,
-) : Screen {
+) : ParcelableScreen {
     data class State(
         val isEditMode: Boolean,
         val showBatteryOptSheet: Boolean,
@@ -348,7 +350,11 @@ fun AddNewRemoteAlertUi(
     state: AddNewRemoteAlertScreen.State,
     modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     val screenTitle = if (state.isEditMode) "Edit Alert" else "Add New Alert"
     val buttonText = if (state.isEditMode) "Update Alert" else "Save Alert"
 
@@ -459,7 +465,7 @@ fun AddNewRemoteAlertUi(
                                 tint = MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                         },
-                        headlineContent = {
+                        content = {
                             Text(
                                 "Email Notifications Skipped",
                                 style = MaterialTheme.typography.titleSmall,
@@ -530,23 +536,33 @@ fun AddNewRemoteAlertUi(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
+                            val thresholdRange =
+                                when (state.selectedAlertType) {
+                                    AlertType.BATTERY -> 5f..50f
+                                    AlertType.STORAGE -> 1f..state.storageSliderMax.toFloat()
+                                }
+                            val thresholdSteps =
+                                when (state.selectedAlertType) {
+                                    AlertType.BATTERY -> 44
+
+                                    // Total steps: (50-5) - 1 = 44 steps
+                                    AlertType.STORAGE -> (state.storageSliderMax - 1) // From 1 to max, so max-1 steps
+                                }
+                            val thresholdSliderState =
+                                remember(thresholdSteps, thresholdRange) {
+                                    SliderState(
+                                        value = state.threshold.toFloat(),
+                                        steps = thresholdSteps,
+                                        trackRange = thresholdRange,
+                                    )
+                                }
+                            thresholdSliderState.value = state.threshold.toFloat()
                             Slider(
-                                value = state.threshold.toFloat(),
+                                state = thresholdSliderState,
                                 onValueChange = { value ->
+                                    thresholdSliderState.value = value
                                     state.eventSink(AddNewRemoteAlertScreen.Event.UpdateThreshold(value.toInt()))
                                 },
-                                valueRange =
-                                    when (state.selectedAlertType) {
-                                        AlertType.BATTERY -> 5f..50f
-                                        AlertType.STORAGE -> 1f..state.storageSliderMax.toFloat()
-                                    },
-                                steps =
-                                    when (state.selectedAlertType) {
-                                        AlertType.BATTERY -> 44
-
-                                        // Total steps: (50-5) - 1 = 44 steps
-                                        AlertType.STORAGE -> (state.storageSliderMax - 1) // From 1 to max, so max-1 steps
-                                    },
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -586,7 +602,7 @@ fun AddNewRemoteAlertUi(
             ) {
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = {
+                    content = {
                         Text(
                             text =
                                 when (state.selectedAlertType) {

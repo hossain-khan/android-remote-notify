@@ -30,13 +30,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +64,7 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.remotenotify.BuildConfig
 import dev.hossain.remotenotify.analytics.Analytics
@@ -97,7 +99,7 @@ import timber.log.Timber
  * Provides tools to test and simulate app features without waiting for actual device conditions.
  */
 @Parcelize
-data object DeveloperPortalScreen : Screen {
+data object DeveloperPortalScreen : ParcelableScreen {
     data class State(
         val currentBatteryLevel: Int,
         val currentStorageGb: Long,
@@ -854,7 +856,7 @@ fun DeveloperPortalUi(
 
     // Battery optimization bottom sheet
     if (state.showBatteryOptSheet) {
-        val sheetState = rememberModalBottomSheetState()
+        val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
         BatteryOptimizationBottomSheet(
             sheetState = sheetState,
             onSettingsClick = {
@@ -1454,10 +1456,20 @@ private fun DeviceSimulationCard(
                 text = "Simulated: ${batterySliderValue.toInt()}% (Actual: ${state.currentBatteryLevel}%)",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            val batterySliderState =
+                remember {
+                    SliderState(
+                        value = batterySliderValue,
+                        trackRange = 0f..100f,
+                    )
+                }
+            batterySliderState.value = batterySliderValue
             Slider(
-                value = batterySliderValue,
-                onValueChange = { batterySliderValue = it },
-                valueRange = 0f..100f,
+                state = batterySliderState,
+                onValueChange = {
+                    batterySliderState.value = it
+                    batterySliderValue = it
+                },
                 enabled = !state.isSimulating,
             )
             Row(
@@ -1517,10 +1529,21 @@ private fun DeviceSimulationCard(
                 text = "Simulated: ${storageSliderValue.toInt()} GB (Actual: ${state.currentStorageGb} GB)",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            val storageRange = 1f..maxOf(state.totalStorageGb, 1L).toFloat()
+            val storageSliderState =
+                remember(storageRange) {
+                    SliderState(
+                        value = storageSliderValue,
+                        trackRange = storageRange,
+                    )
+                }
+            storageSliderState.value = storageSliderValue
             Slider(
-                value = storageSliderValue,
-                onValueChange = { storageSliderValue = it },
-                valueRange = 1f..maxOf(state.totalStorageGb, 1L).toFloat(),
+                state = storageSliderState,
+                onValueChange = {
+                    storageSliderState.value = it
+                    storageSliderValue = it
+                },
                 enabled = !state.isSimulating,
             )
             Row(

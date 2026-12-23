@@ -55,14 +55,15 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.nativeClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -90,7 +92,7 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.remotenotify.R
 import dev.hossain.remotenotify.analytics.Analytics
@@ -120,7 +122,7 @@ import java.util.Locale
  * Screen to view all the alert check logs with filtering capabilities.
  */
 @Parcelize
-data object AlertCheckLogViewerScreen : Screen {
+data object AlertCheckLogViewerScreen : ParcelableScreen {
     data class State(
         val logs: List<AlertCheckLog>,
         val filteredLogs: List<AlertCheckLog>,
@@ -293,7 +295,11 @@ fun AlertCheckLogViewerUi(
 
     var expandedLogId by remember { mutableLongStateOf(-1L) }
 
-    val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val filterSheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
 
     val hasActiveFilters =
         state.showTriggeredOnly ||
@@ -495,7 +501,7 @@ fun AlertCheckLogViewerUi(
                                                 append("Notifier: ${log.notifierType.displayName}\n")
                                             }
                                         }
-                                    clipboard.nativeClipboard.setPrimaryClip(ClipData.newPlainText("Log Details", logDetails))
+                                    clipboard.nativeClipboardManager.setPrimaryClip(ClipData.newPlainText("Log Details", logDetails))
                                     coroutineScope.launch {
                                         snackbarHostState.showSnackbar("Log details copied to clipboard")
                                     }
@@ -893,7 +899,7 @@ private fun LogItemCard(
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = {
+            content = {
                 Text(
                     text =
                         when (log.alertType) {

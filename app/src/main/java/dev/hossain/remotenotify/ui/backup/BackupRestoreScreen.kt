@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -30,7 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -47,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.PreviewDynamicColors
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -56,7 +57,7 @@ import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
-import com.slack.circuit.runtime.screen.Screen
+import com.slack.circuit.runtime.screen.ParcelableScreen
 import com.slack.circuitx.effects.LaunchedImpressionEffect
 import dev.hossain.remotenotify.analytics.Analytics
 import dev.hossain.remotenotify.data.export.AppConfiguration
@@ -81,7 +82,7 @@ import java.util.Date
 import java.util.Locale
 
 @Parcelize
-data object BackupRestoreScreen : Screen {
+data object BackupRestoreScreen : ParcelableScreen {
     /**
      * Minimum password length required for export encryption.
      */
@@ -333,17 +334,17 @@ fun BackupRestoreScreenUi(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var exportPassword by remember { mutableStateOf("") }
-    var importPassword by remember { mutableStateOf("") }
+    val exportPasswordState = rememberTextFieldState()
+    val importPasswordState = rememberTextFieldState()
 
     // File picker for export
     val exportLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("application/json"),
         ) { uri ->
-            if (uri != null && exportPassword.isNotBlank()) {
-                state.eventSink(BackupRestoreScreen.Event.ExportConfig(exportPassword, uri))
-                exportPassword = ""
+            if (uri != null && exportPasswordState.text.isNotBlank()) {
+                state.eventSink(BackupRestoreScreen.Event.ExportConfig(exportPasswordState.text.toString(), uri))
+                exportPasswordState.clearText()
             }
         }
 
@@ -541,12 +542,9 @@ fun BackupRestoreScreenUi(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Enter a password to encrypt sensitive data in the export file.")
-                    OutlinedTextField(
-                        value = exportPassword,
-                        onValueChange = { exportPassword = it },
+                    OutlinedSecureTextField(
+                        state = exportPasswordState,
                         label = { Text("Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -559,14 +557,14 @@ fun BackupRestoreScreenUi(
                                 .format(Date())
                         exportLauncher.launch("remote_notify_backup_$timestamp.json")
                     },
-                    enabled = exportPassword.length >= BackupRestoreScreen.MIN_PASSWORD_LENGTH,
+                    enabled = exportPasswordState.text.length >= BackupRestoreScreen.MIN_PASSWORD_LENGTH,
                 ) {
                     Text("Export")
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    exportPassword = ""
+                    exportPasswordState.clearText()
                     state.eventSink(BackupRestoreScreen.Event.DismissExportDialog)
                 }) {
                     Text("Cancel")
@@ -584,14 +582,21 @@ fun BackupRestoreScreenUi(
             state.message?.let {
                 if (it.contains("Invalid password", ignoreCase = true)) {
                     passwordError = it
-                    importPassword = "" // Clear password field on error
+                    importPasswordState.clearText() // Clear password field on error
                 }
+            }
+        }
+
+        // Clear password error when the user types a new password
+        LaunchedEffect(importPasswordState.text) {
+            if (importPasswordState.text.isNotEmpty()) {
+                passwordError = null
             }
         }
 
         AlertDialog(
             onDismissRequest = {
-                importPassword = ""
+                importPasswordState.clearText()
                 passwordError = null
                 state.eventSink(BackupRestoreScreen.Event.DismissImportPasswordDialog)
             },
@@ -599,15 +604,9 @@ fun BackupRestoreScreenUi(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Enter the password used when exporting this configuration.")
-                    OutlinedTextField(
-                        value = importPassword,
-                        onValueChange = {
-                            importPassword = it
-                            passwordError = null // Clear error when user types
-                        },
+                    OutlinedSecureTextField(
+                        state = importPasswordState,
                         label = { Text("Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
                         isError = passwordError != null,
                         supportingText = passwordError?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                         modifier = Modifier.fillMaxWidth(),
@@ -618,16 +617,16 @@ fun BackupRestoreScreenUi(
                 Button(
                     onClick = {
                         passwordError = null
-                        state.eventSink(BackupRestoreScreen.Event.PasswordEntered(importPassword))
+                        state.eventSink(BackupRestoreScreen.Event.PasswordEntered(importPasswordState.text.toString()))
                     },
-                    enabled = importPassword.isNotBlank(),
+                    enabled = importPasswordState.text.isNotBlank(),
                 ) {
                     Text("Continue")
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    importPassword = ""
+                    importPasswordState.clearText()
                     passwordError = null
                     state.eventSink(BackupRestoreScreen.Event.DismissImportPasswordDialog)
                 }) {
@@ -663,7 +662,7 @@ fun BackupRestoreScreenUi(
             confirmButton = {
                 Button(
                     onClick = {
-                        importPassword = ""
+                        importPasswordState.clearText()
                         state.eventSink(BackupRestoreScreen.Event.ConfirmImport)
                     },
                 ) {
@@ -672,7 +671,7 @@ fun BackupRestoreScreenUi(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    importPassword = ""
+                    importPasswordState.clearText()
                     state.eventSink(BackupRestoreScreen.Event.DismissImportConfirmDialog)
                 }) {
                     Text("Cancel")

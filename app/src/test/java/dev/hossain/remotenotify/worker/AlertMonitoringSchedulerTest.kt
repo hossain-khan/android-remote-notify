@@ -19,6 +19,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -32,6 +33,7 @@ import org.robolectric.annotation.Config
 
 // Use the base Application so RemoteAlertApp's startup reconciliation coroutine cannot race
 // with the WorkManager state asserted in these tests.
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class AlertMonitoringSchedulerTest {

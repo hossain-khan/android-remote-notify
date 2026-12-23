@@ -81,7 +81,7 @@ internal fun TelegramConfigInputUi(
             trailingIcon =
                 if (!config?.botToken.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(botToken = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(botToken = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear bot token",
@@ -119,7 +119,7 @@ internal fun TelegramConfigInputUi(
             trailingIcon =
                 if (!config?.chatId.isNullOrEmpty()) {
                     {
-                        IconButton(onClick = { onConfigUpdate(config?.copy(chatId = "")) }) {
+                        IconButton(onClick = { onConfigUpdate(config.copy(chatId = "")) }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear chat ID",

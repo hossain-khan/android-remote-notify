@@ -106,6 +106,7 @@ val releaseSigningError: String? =
 android {
     namespace = "dev.hossain.remotenotify"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "dev.hossain.remotenotify"

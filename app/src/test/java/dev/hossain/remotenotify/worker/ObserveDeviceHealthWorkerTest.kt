@@ -3,7 +3,9 @@ package dev.hossain.remotenotify.worker
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
+import androidx.work.ProgressUpdater
 import androidx.work.WorkerParameters
+import com.google.common.util.concurrent.Futures
 import dev.hossain.remotenotify.analytics.Analytics
 import dev.hossain.remotenotify.data.RemoteAlertRepository
 import dev.hossain.remotenotify.model.AlertCheckLog
@@ -23,7 +25,6 @@ import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.just
 import io.mockk.mockk
-import io.mockk.spyk
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -62,10 +63,18 @@ class ObserveDeviceHealthWorkerTest {
         MockKAnnotations.init(this)
         context = ApplicationProvider.getApplicationContext()
 
-        // Mock Timber to prevent FirebaseCrashlytics errors
-        val timber = mockk<Timber.Tree>(relaxed = true)
+        // Plant a no-op Timber tree to prevent FirebaseCrashlytics errors
         Timber.uprootAll()
-        Timber.plant(timber)
+        Timber.plant(
+            object : Timber.Tree() {
+                override fun log(
+                    priority: Int,
+                    tag: String?,
+                    message: String,
+                    t: Throwable?,
+                ) = Unit
+            },
+        )
 
         // Configure default behavior for notification sender
         coEvery { notificationSender.hasValidConfig() } returns true
@@ -84,6 +93,10 @@ class ObserveDeviceHealthWorkerTest {
         every { workerParameters.taskExecutor } returns mockk()
         every { workerParameters.id } returns java.util.UUID.randomUUID()
         every { workerParameters.tags } returns setOf()
+        every { workerParameters.progressUpdater } returns
+            ProgressUpdater { _, _, _ ->
+                Futures.immediateFuture(null)
+            }
 
         worker =
             ObserveDeviceHealthWorker(
@@ -95,10 +108,6 @@ class ObserveDeviceHealthWorkerTest {
                 notifiers = setOf(notificationSender),
                 analytics = analytics,
             )
-
-        // Create a spy for the worker and mock setProgress
-        worker = spyk(worker)
-        coEvery { worker.setProgress(any()) } just Runs
     }
 
     @After
@@ -293,18 +302,15 @@ class ObserveDeviceHealthWorkerTest {
                 )
 
             val notifierWorker =
-                spyk(
-                    ObserveDeviceHealthWorker(
-                        context = context,
-                        workerParams = workerParameters,
-                        batteryMonitor = batteryMonitor,
-                        storageMonitor = storageMonitor,
-                        repository = repository,
-                        notifiers = setOf(sentNotifier, retryNotifier),
-                        analytics = analytics,
-                    ),
+                ObserveDeviceHealthWorker(
+                    context = context,
+                    workerParams = workerParameters,
+                    batteryMonitor = batteryMonitor,
+                    storageMonitor = storageMonitor,
+                    repository = repository,
+                    notifiers = setOf(sentNotifier, retryNotifier),
+                    analytics = analytics,
                 )
-            coEvery { notifierWorker.setProgress(any()) } just Runs
 
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15
@@ -350,18 +356,15 @@ class ObserveDeviceHealthWorkerTest {
             coEvery { successfulSender.sendNotification(any()) } returns true
 
             val multiSenderWorker =
-                spyk(
-                    ObserveDeviceHealthWorker(
-                        context = context,
-                        workerParams = workerParameters,
-                        batteryMonitor = batteryMonitor,
-                        storageMonitor = storageMonitor,
-                        repository = repository,
-                        notifiers = setOf(failingSender, successfulSender),
-                        analytics = analytics,
-                    ),
+                ObserveDeviceHealthWorker(
+                    context = context,
+                    workerParams = workerParameters,
+                    batteryMonitor = batteryMonitor,
+                    storageMonitor = storageMonitor,
+                    repository = repository,
+                    notifiers = setOf(failingSender, successfulSender),
+                    analytics = analytics,
                 )
-            coEvery { multiSenderWorker.setProgress(any()) } just Runs
 
             coEvery { repository.getAllRemoteAlert() } returns listOf(batteryAlert)
             every { batteryMonitor.getBatteryLevel() } returns 15

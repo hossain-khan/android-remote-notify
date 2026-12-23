@@ -85,8 +85,9 @@ class ComposeAppComponentFactory : AppComponentFactory() {
         className: String,
     ): Application {
         val app = super.instantiateApplicationCompat(classLoader, className)
-        // Retrieve the Metro app graph and the activity providers from it
-        activityProviders = (app as RemoteAlertApp).appGraph.activityProviders
+        // Retrieve the Metro app graph and the activity providers from it.
+        // Tests may instantiate a plain Application, in which case there are no providers to inject.
+        activityProviders = (app as? RemoteAlertApp)?.appGraph?.activityProviders ?: emptyMap()
         return app
     }
 
@@ -98,6 +99,6 @@ class ComposeAppComponentFactory : AppComponentFactory() {
      * This map is initialized when the application is created via the Metro dependency graph.
      */
     companion object {
-        private lateinit var activityProviders: Map<KClass<out Activity>, () -> Activity>
+        private var activityProviders: Map<KClass<out Activity>, () -> Activity> = emptyMap()
     }
 }
