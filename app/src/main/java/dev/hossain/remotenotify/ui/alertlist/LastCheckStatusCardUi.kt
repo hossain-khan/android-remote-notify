@@ -204,6 +204,7 @@ private fun PreviewLastCheckStatusCard() {
                 LastCheckStatusCardUi(
                     lastCheckLog =
                         AlertCheckLog(
+                            id = 1L,
                             checkedOn = System.currentTimeMillis() - 300_000, // 5 minutes ago
                             alertType = AlertType.BATTERY,
                             isAlertSent = true,
@@ -227,6 +228,7 @@ private fun PreviewLastCheckStatusCard() {
                 LastCheckStatusCardUi(
                     lastCheckLog =
                         AlertCheckLog(
+                            id = 2L,
                             checkedOn = System.currentTimeMillis() - 300_000, // 5 minutes ago
                             alertType = AlertType.STORAGE,
                             isAlertSent = true,
