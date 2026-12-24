@@ -11,6 +11,13 @@
 
 -----------------------------------------------------------------------------
 
+## Release v1.28.1
+- 🐞 Fixed a crash when opening **View All Logs** if multiple alert check logs shared the same timestamp.
+- 🧹 Removed the stale lint baseline and resolved all lint warnings.
+- ✅ Added regression test coverage for logs with identical timestamps.
+
+Full changelog: https://github.com/hossain-khan/android-remote-notify/releases/tag/v1.28.1
+
 ## Release v1.28
 - 📚 Updated all core dependencies to latest stable releases: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, Circuit 0.40.0, Metro 1.6.1, Compose BOM 2026.12.00, Firebase BOM 35.3.0, Room 2.8.5, WorkManager 2.12.0, and OkHttp 5.5.1.
 - 🎨 Migrated to the latest Material 3 and Compose APIs for bottom sheets, sliders, list items, secure password inputs, and clipboard support.
