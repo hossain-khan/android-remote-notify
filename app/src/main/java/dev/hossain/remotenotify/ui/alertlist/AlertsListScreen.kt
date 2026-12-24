@@ -703,6 +703,7 @@ private fun PreviewAlertsListUiWithLastCheck() {
                 isAnyNotifierConfigured = true,
                 latestAlertCheckLog =
                     AlertCheckLog(
+                        id = 1L,
                         checkedOn = System.currentTimeMillis() - 300_000, // 5 minutes ago
                         alertType = AlertType.BATTERY,
                         isAlertSent = true,

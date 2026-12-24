@@ -463,16 +463,16 @@ fun AlertCheckLogViewerUi(
                     } else {
                         items(
                             count = state.filteredLogs.size,
-                            key = { index -> state.filteredLogs[index].checkedOn },
+                            key = { index -> state.filteredLogs[index].id },
                         ) { index ->
                             val log = state.filteredLogs[index]
-                            val isExpanded = expandedLogId == log.checkedOn
+                            val isExpanded = expandedLogId == log.id
 
                             LogItemCard(
                                 log = log,
                                 isExpanded = isExpanded,
                                 onClick = {
-                                    expandedLogId = if (isExpanded) -1L else log.checkedOn
+                                    expandedLogId = if (isExpanded) -1L else log.id
                                 },
                                 onCopyDetails = {
                                     val logDetails =
@@ -1160,6 +1160,7 @@ private fun PreviewAlertCheckLogViewerUi() {
     val sampleLogs =
         listOf(
             AlertCheckLog(
+                id = 1L,
                 checkedOn = System.currentTimeMillis() - 3600000, // 1 hour ago
                 alertType = AlertType.BATTERY,
                 isAlertSent = true,
@@ -1171,6 +1172,7 @@ private fun PreviewAlertCheckLogViewerUi() {
                 configCreatedOn = System.currentTimeMillis() - 86400000 * 7, // 7 days ago
             ),
             AlertCheckLog(
+                id = 2L,
                 checkedOn = System.currentTimeMillis() - 7200000, // 2 hours ago
                 alertType = AlertType.STORAGE,
                 isAlertSent = false,
@@ -1182,6 +1184,7 @@ private fun PreviewAlertCheckLogViewerUi() {
                 configCreatedOn = System.currentTimeMillis() - 86400000 * 5, // 5 days ago
             ),
             AlertCheckLog(
+                id = 3L,
                 checkedOn = System.currentTimeMillis() - 86400000, // 1 day ago
                 alertType = AlertType.BATTERY,
                 isAlertSent = false,
@@ -1193,6 +1196,7 @@ private fun PreviewAlertCheckLogViewerUi() {
                 configCreatedOn = System.currentTimeMillis() - 86400000 * 7, // 7 days ago
             ),
             AlertCheckLog(
+                id = 4L,
                 checkedOn = System.currentTimeMillis() - 9250000,
                 alertType = AlertType.STORAGE,
                 isAlertSent = true,

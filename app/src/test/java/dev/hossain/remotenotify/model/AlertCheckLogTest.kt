@@ -26,6 +26,7 @@ class AlertCheckLogTest {
 
         val result = entity.toAlertCheckLog()
 
+        assertThat(result.id).isEqualTo(1L)
         assertThat(result.checkedOn).isEqualTo(1710500000000L)
         assertThat(result.alertType).isEqualTo(AlertType.BATTERY)
         assertThat(result.isAlertSent).isTrue()
@@ -102,6 +103,38 @@ class AlertCheckLogTest {
     }
 
     @Test
+    fun `AlertCheckLogEntity toAlertCheckLog preserves unique ids for identical timestamps`() {
+        val first =
+            AlertCheckLogEntity(
+                id = 10L,
+                alertConfigId = 100L,
+                checkedAt = 1710500000000L,
+                alertStateValue = 8,
+                alertTriggered = true,
+                alertType = AlertType.BATTERY,
+                notifierType = NotifierType.EMAIL,
+            )
+        val second =
+            AlertCheckLogEntity(
+                id = 11L,
+                alertConfigId = 100L,
+                checkedAt = 1710500000000L,
+                alertStateValue = 8,
+                alertTriggered = true,
+                alertType = AlertType.BATTERY,
+                notifierType = NotifierType.TELEGRAM,
+            )
+
+        val firstLog = first.toAlertCheckLog()
+        val secondLog = second.toAlertCheckLog()
+
+        assertThat(firstLog.checkedOn).isEqualTo(secondLog.checkedOn)
+        assertThat(firstLog.id).isEqualTo(10L)
+        assertThat(secondLog.id).isEqualTo(11L)
+        assertThat(firstLog.id).isNotEqualTo(secondLog.id)
+    }
+
+    @Test
     fun `AlertLogWithConfig toAlertCheckLog converts with config data`() {
         val logEntity =
             AlertCheckLogEntity(
@@ -132,6 +165,7 @@ class AlertCheckLogTest {
         val result = alertLogWithConfig.toAlertCheckLog()
 
         // Log fields
+        assertThat(result.id).isEqualTo(1L)
         assertThat(result.checkedOn).isEqualTo(1710500000000L)
         assertThat(result.alertType).isEqualTo(AlertType.BATTERY)
         assertThat(result.isAlertSent).isTrue()

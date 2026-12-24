@@ -5,6 +5,7 @@ import dev.hossain.remotenotify.db.AlertLogWithConfig
 import dev.hossain.remotenotify.notifier.NotifierType
 
 data class AlertCheckLog(
+    val id: Long,
     val checkedOn: Long,
     val alertType: AlertType,
     val isAlertSent: Boolean,
@@ -20,6 +21,7 @@ data class AlertCheckLog(
 
 fun AlertCheckLogEntity.toAlertCheckLog(): AlertCheckLog =
     AlertCheckLog(
+        id = id,
         checkedOn = checkedAt,
         alertType = alertType,
         isAlertSent = alertTriggered,
@@ -34,6 +36,7 @@ fun AlertCheckLogEntity.toAlertCheckLog(): AlertCheckLog =
 
 fun AlertLogWithConfig.toAlertCheckLog(): AlertCheckLog =
     AlertCheckLog(
+        id = log.id,
         checkedOn = log.checkedAt,
         alertType = log.alertType,
         isAlertSent = log.alertTriggered,

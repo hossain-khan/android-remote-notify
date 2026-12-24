@@ -245,6 +245,7 @@ class ObserveDeviceHealthWorkerTest {
                 )
             val recentSentLog =
                 AlertCheckLog(
+                    id = 1L,
                     checkedOn = System.currentTimeMillis() - (2 * 60 * 60 * 1000),
                     alertType = AlertType.BATTERY,
                     isAlertSent = true,
@@ -290,6 +291,7 @@ class ObserveDeviceHealthWorkerTest {
                 )
             val recentSentLog =
                 AlertCheckLog(
+                    id = 2L,
                     checkedOn = System.currentTimeMillis() - (2 * 60 * 60 * 1000),
                     alertType = AlertType.BATTERY,
                     isAlertSent = true,
@@ -480,6 +482,7 @@ class ObserveDeviceHealthWorkerTest {
             val currentTime = System.currentTimeMillis()
             val alertLog =
                 AlertCheckLog(
+                    id = 3L,
                     checkedOn = currentTime - (20 * 60 * 60 * 1000), // 20 hours ago (less than 24)
                     alertType = AlertType.BATTERY,
                     isAlertSent = true,
@@ -518,6 +521,7 @@ class ObserveDeviceHealthWorkerTest {
             val currentTime = System.currentTimeMillis()
             val alertLog =
                 AlertCheckLog(
+                    id = 4L,
                     checkedOn = currentTime - (25 * 60 * 60 * 1000), // 25 hours ago (more than 24)
                     alertType = AlertType.BATTERY,
                     isAlertSent = true,
